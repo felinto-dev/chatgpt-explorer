@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t chatgpt-explorer:ci .
+
+      - name: Smoke test (no data mounted)
+        run: |
+          docker run -d --name ce -p 8765:8765 --read-only --tmpfs /tmp chatgpt-explorer:ci
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/ || true)
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          test "$code" = "200" || (docker logs ce && exit 1)
+
+      - name: Assert the image ships no archive data
+        run: |
+          docker run --rm chatgpt-explorer:ci sh -c \
+            '! find /app -name "*.db" -o -name "*.json" -o -name "*.log" | grep .'
