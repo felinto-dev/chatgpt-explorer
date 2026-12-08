@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Núcleo do MCP do ChatGPT Explorer — ferramentas somente leitura.
+"""Core of the ChatGPT Explorer MCP server — read-only tools.
 
-Cada instância atende um escopo: `escopo=None` (todas as contas) ou o id de uma
-conta, e nesse caso toda consulta é filtrada e toda leitura confere se o item
-pertence a ela. O banco é aberto em `mode=ro` com `PRAGMA query_only`.
+An instance runs with a scope: `None` means every account, otherwise a list of
+account ids. Every query is filtered by that scope, and per-conversation tools
+check ownership before returning anything.
+
+The database is opened with `mode=ro` and `PRAGMA query_only`, so a write fails
+at the SQLite level. Nothing here talks to the chatgpt.com API.
 """
 import json
 import re
@@ -17,8 +20,8 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 DB = BASE / "chatgpt.db"
-LIMITE_TEXTO = 40000
-PROTOCOLO = "2025-06-18"
+TEXT_LIMIT = 40000
+PROTOCOL = "2025-06-18"
 
 
 def db():
@@ -28,41 +31,45 @@ def db():
     return con
 
 
-def _esc(escopo):
-    return (escopo or "").strip()
+def scope_list(scope):
+    """Normalise the scope: None (everything) or a list of account ids."""
+    if scope is None:
+        return None
+    if isinstance(scope, str):
+        scope = [scope]
+    ids = [str(s).strip() for s in scope if str(s).strip()]
+    return ids or None
 
 
-def contas():
-    con = db()
-    try:
-        return [dict(r) for r in con.execute(
-            "SELECT account, COUNT(*) AS conversas, MIN(create_time) AS inicio, "
-            "MAX(update_time) AS fim FROM conv GROUP BY account ORDER BY 2 DESC")]
-    finally:
-        con.close()
+def account_filter(scope, column="account"):
+    """Returns (sql, args) for `column IN (...)`, or ("", ()) when unrestricted."""
+    ids = scope_list(scope)
+    if not ids:
+        return "", ()
+    marks = ",".join("?" * len(ids))
+    return f"{column} IN ({marks})", tuple(ids)
 
 
-def fts_query(texto):
-    palavras = [p for p in re.findall(r"[\wÀ-ÿ]{2,}",
-                                      unicodedata.normalize("NFC", texto or ""))]
-    if not palavras:
+def fts_query(text):
+    words = [w for w in re.findall(r"[\wÀ-ÿ]{2,}",
+                                   unicodedata.normalize("NFC", text or ""))]
+    if not words:
         return ""
-    return " ".join(f'"{p}"*' for p in palavras[:8])
+    return " ".join(f'"{w}"*' for w in words[:8])
 
 
-def limpar(txt):
+def clean(txt):
     return (txt or "").replace("\x01", "«").replace("\x02", "»").strip()
 
 
-def corta(txt, limite=LIMITE_TEXTO):
+def cut(txt, limit=TEXT_LIMIT):
     txt = txt or ""
-    if len(txt) <= limite:
+    if len(txt) <= limit:
         return txt, False
-    return txt[:limite] + "\n\n… (truncado)", True
+    return txt[:limit] + "\n\n… (truncated)", True
 
 
-def dono(cid, escopo):
-    """Conta dona da conversa, ou None se não existe."""
+def owner(cid):
     con = db()
     try:
         r = con.execute("SELECT account FROM conv WHERE id = ?", (cid,)).fetchone()
@@ -71,198 +78,217 @@ def dono(cid, escopo):
         con.close()
 
 
-def pertence(cid, escopo):
-    d = dono(cid, escopo)
-    if d is None:
-        return False, f"conversa {cid} não encontrada"
-    if _esc(escopo) and d != _esc(escopo):
-        return False, "essa conversa pertence a outra conta"
+def allowed(cid, scope):
+    acc = owner(cid)
+    if acc is None:
+        return False, f"conversation {cid} not found"
+    ids = scope_list(scope)
+    if ids and acc not in ids:
+        return False, "this conversation belongs to an account outside this scope"
     return True, ""
 
 
-# ---------------------------------------------------------------- ferramentas
-def t_estatisticas(args, escopo):
-    cond, arg = ("WHERE account = ?", (_esc(escopo),)) if _esc(escopo) else ("", ())
+def accounts_summary():
     con = db()
     try:
-        total = con.execute(f"SELECT COUNT(*) c, SUM(n_msg) m FROM conv {cond}", arg).fetchone()
-        periodo = con.execute(
-            f"SELECT MIN(create_time) a, MAX(update_time) b FROM conv {cond}", arg).fetchone()
-        pc, pa = ("WHERE account = ?", (_esc(escopo),)) if _esc(escopo) else ("", ())
-        sens = con.execute(
-            f"SELECT COUNT(*) c, COUNT(DISTINCT conv_id) v FROM pii {pc}", pa).fetchone()
-        if _esc(escopo):
-            ramos = con.execute(
-                "SELECT COUNT(DISTINCT b.conv_id) c FROM branch b "
-                "JOIN conv cv ON cv.id = b.conv_id WHERE cv.account = ?",
-                (_esc(escopo),)).fetchone()["c"]
-        else:
-            ramos = con.execute(
-                "SELECT COUNT(DISTINCT conv_id) c FROM branch").fetchone()["c"]
+        return [dict(r) for r in con.execute(
+            "SELECT account, COUNT(*) AS conversations, MIN(create_time) AS first, "
+            "MAX(update_time) AS last FROM conv GROUP BY account ORDER BY 2 DESC")]
     finally:
         con.close()
-    projetos, anexos = 0, 0
+
+
+# ------------------------------------------------------------------ tools
+def t_archive_stats(args, scope):
+    cond, arg = account_filter(scope)
+    where = f"WHERE {cond}" if cond else ""
+    con = db()
+    try:
+        total = con.execute(f"SELECT COUNT(*) c, SUM(n_msg) m FROM conv {where}", arg).fetchone()
+        period = con.execute(
+            f"SELECT MIN(create_time) a, MAX(update_time) b FROM conv {where}", arg).fetchone()
+        pii = con.execute(
+            f"SELECT COUNT(*) c, COUNT(DISTINCT conv_id) v FROM pii {where}", arg).fetchone()
+        if cond:
+            branches = con.execute(
+                "SELECT COUNT(DISTINCT b.conv_id) c FROM branch b JOIN conv cv ON cv.id = b.conv_id "
+                f"WHERE {cond.replace('account', 'cv.account')}", arg).fetchone()["c"]
+        else:
+            branches = con.execute("SELECT COUNT(DISTINCT conv_id) c FROM branch").fetchone()["c"]
+    finally:
+        con.close()
+
+    ids = scope_list(scope)
+    projects = attachments = 0
     for p in sorted(BASE.glob("projects-*.json")):
         acc = p.stem.replace("projects-", "")
-        if _esc(escopo) and acc != _esc(escopo):
+        if ids and acc not in ids:
             continue
         try:
-            projetos += len(json.loads(p.read_text()).get("items") or [])
+            projects += len(json.loads(p.read_text()).get("items") or [])
         except Exception:
             pass
     for p in sorted(BASE.glob("files-manifest-*.json")):
         acc = p.stem.replace("files-manifest-", "")
-        if _esc(escopo) and acc != _esc(escopo):
+        if ids and acc not in ids:
             continue
         try:
-            anexos += sum(1 for e in json.loads(p.read_text()).values() if e.get("local"))
+            attachments += sum(1 for e in json.loads(p.read_text()).values() if e.get("local"))
         except Exception:
             pass
-    saida = {"conversas": total["c"], "mensagens": total["m"],
-             "periodo": {"de": periodo["a"], "ate": periodo["b"]},
-             "projetos": projetos, "anexos_baixados": anexos,
-             "dados_sensiveis": {"achados": sens["c"], "conversas": sens["v"]},
-             "conversas_com_versoes": ramos}
-    saida["contas"] = ([c for c in contas() if c["account"] == _esc(escopo)]
-                       if _esc(escopo) else contas())
-    if _esc(escopo):
-        saida["escopo"] = _esc(escopo)
-    return saida
+
+    out = {"conversations": total["c"], "messages": total["m"],
+           "period": {"from": period["a"], "to": period["b"]},
+           "projects": projects, "attachments_downloaded": attachments,
+           "sensitive_data": {"findings": pii["c"], "conversations": pii["v"]},
+           "conversations_with_versions": branches}
+    out["accounts"] = [a for a in accounts_summary() if not ids or a["account"] in ids]
+    out["scope"] = "all accounts" if not ids else ids
+    return out
 
 
-def t_buscar(args, escopo):
-    q = (args.get("texto") or args.get("query") or "").strip()
+def t_search(args, scope):
+    q = (args.get("query") or "").strip()
     if not q:
-        return {"erro": "informe 'texto'"}
-    limite = min(int(args.get("limite") or 10), 50)
+        return {"error": "missing 'query'"}
+    limit = min(int(args.get("limit") or 10), 50)
     fq = fts_query(q)
     if not fq:
-        return {"itens": [], "total": 0}
-    conta = _esc(escopo) or (args.get("conta") or "").strip()
-    cond = " AND c.account = ?" if conta else ""
-    arg = (conta,) if conta else ()
+        return {"items": [], "total": 0}
+    cond, arg = account_filter(scope, "c.account")
+    if not cond:
+        extra = (args.get("account") or "").strip()
+        if extra:
+            cond, arg = "c.account = ?", (extra,)
+    extra_sql = f" AND {cond}" if cond else ""
     con = db()
     try:
-        linhas = con.execute(f"""
+        rows = con.execute(f"""
             SELECT c.id, c.title, c.account, c.create_time, c.update_time, c.n_msg,
                    COUNT(*) AS hits
             FROM msg_fts JOIN conv c ON c.id = msg_fts.conv_id
-            WHERE msg_fts MATCH ?{cond}
+            WHERE msg_fts MATCH ?{extra_sql}
             GROUP BY c.id ORDER BY hits DESC, c.update_time DESC LIMIT ?""",
-            (fq, *arg, limite)).fetchall()
-        itens = []
-        for r in linhas:
-            tr = con.execute("""
+            (fq, *arg, limit)).fetchall()
+        items = []
+        for r in rows:
+            snip = con.execute("""
                 SELECT snippet(msg_fts, 0, char(1), char(2), ' … ', 24) s
                 FROM msg_fts WHERE msg_fts MATCH ? AND conv_id = ? LIMIT 1""",
                 (fq, r["id"])).fetchone()
-            itens.append({"id": r["id"], "titulo": r["title"], "conta": r["account"],
-                          "atualizada": r["update_time"], "mensagens": r["n_msg"],
-                          "trechos": r["hits"], "trecho": limpar(tr["s"] if tr else "")})
-        return {"total": len(itens), "itens": itens}
+            items.append({"id": r["id"], "title": r["title"], "account": r["account"],
+                          "updated": r["update_time"], "messages": r["n_msg"],
+                          "matches": r["hits"], "snippet": clean(snip["s"] if snip else "")})
+        return {"total": len(items), "items": items}
     finally:
         con.close()
 
 
-def t_listar(args, escopo):
-    limite = min(int(args.get("limite") or 20), 100)
+def t_list(args, scope):
+    limit = min(int(args.get("limit") or 20), 100)
     offset = max(int(args.get("offset") or 0), 0)
-    conta = _esc(escopo) or (args.get("conta") or "").strip()
-    projeto = (args.get("projeto") or "").strip()
-    ordem = {"recentes": "update_time DESC", "antigas": "create_time ASC",
-             "criadas": "create_time DESC"}.get(args.get("ordem") or "recentes",
-                                                "update_time DESC")
-    cond, arg = [], []
-    if conta:
-        cond.append("account = ?"); arg.append(conta)
-    if projeto:
-        cond.append("gizmo = ?"); arg.append(projeto)
-    where = ("WHERE " + " AND ".join(cond)) if cond else ""
+    order = {"recent": "update_time DESC", "oldest": "create_time ASC",
+             "newest": "create_time DESC"}.get(args.get("order") or "recent",
+                                               "update_time DESC")
+    cond, arg = account_filter(scope)
+    parts, args_sql = ([cond], list(arg)) if cond else ([], [])
+    if (args.get("project") or "").strip():
+        parts.append("gizmo = ?"); args_sql.append(args["project"].strip())
+    if not cond:
+        extra = (args.get("account") or "").strip()
+        if extra:
+            parts.append("account = ?"); args_sql.append(extra)
+    where = ("WHERE " + " AND ".join(parts)) if parts else ""
     con = db()
     try:
-        total = con.execute(f"SELECT COUNT(*) c FROM conv {where}", arg).fetchone()["c"]
-        linhas = con.execute(
+        total = con.execute(f"SELECT COUNT(*) c FROM conv {where}", args_sql).fetchone()["c"]
+        rows = con.execute(
             f"SELECT id, title, account, create_time, update_time, n_msg, n_user, gizmo "
-            f"FROM conv {where} ORDER BY {ordem} LIMIT ? OFFSET ?", (*arg, limite, offset)
-        ).fetchall()
-        return {"total": total, "itens": [dict(r) for r in linhas]}
+            f"FROM conv {where} ORDER BY {order} LIMIT ? OFFSET ?",
+            (*args_sql, limit, offset)).fetchall()
+        return {"total": total, "items": [dict(r) for r in rows]}
     finally:
         con.close()
 
 
-def t_ler(args, escopo):
+def t_read(args, scope):
     cid = (args.get("id") or "").strip()
     if not cid:
-        return {"erro": "informe 'id' (use buscar_conversas ou listar_conversas)"}
-    ok, msg = pertence(cid, escopo)
+        return {"error": "missing 'id' (get one from search_conversations or list_conversations)"}
+    ok, msg = allowed(cid, scope)
     if not ok:
-        return {"erro": msg}
-    limite = max(int(args.get("max_caracteres") or 20000), 1000)
-    ferramentas = bool(args.get("incluir_ferramentas"))
+        return {"error": msg}
+    limit = max(int(args.get("max_chars") or 20000), 1000)
+    with_tools = bool(args.get("include_tools"))
     con = db()
     try:
         cv = con.execute("SELECT * FROM conv WHERE id = ?", (cid,)).fetchone()
-        linhas = con.execute(
-            "SELECT idx, role, ts, text FROM msg WHERE conv_id = ? ORDER BY idx", (cid,)).fetchall()
+        rows = con.execute(
+            "SELECT idx, role, ts, text FROM msg WHERE conv_id = ? ORDER BY idx",
+            (cid,)).fetchall()
     finally:
         con.close()
-    msgs, usado, truncado = [], 0, False
-    for r in linhas:
-        if r["role"] in ("tool", "system") and not ferramentas:
+    msgs, used, truncated = [], 0, False
+    for r in rows:
+        if r["role"] in ("tool", "system") and not with_tools:
             continue
-        texto = r["text"] or ""
-        if usado + len(texto) > limite:
-            texto = texto[: max(limite - usado, 0)] + "\n… (truncado)"
-            truncado = True
-        usado += len(texto)
-        msgs.append({"idx": r["idx"], "papel": r["role"], "quando": r["ts"], "texto": texto})
-        if truncado:
+        text = r["text"] or ""
+        if used + len(text) > limit:
+            text = text[: max(limit - used, 0)] + "\n… (truncated)"
+            truncated = True
+        used += len(text)
+        msgs.append({"idx": r["idx"], "role": r["role"], "at": r["ts"], "text": text})
+        if truncated:
             break
     d = dict(cv)
-    return {"id": d.get("id"), "titulo": d.get("title"), "conta": d.get("account"),
-            "criada": d.get("create_time"), "atualizada": d.get("update_time"),
-            "modelo": d.get("model"), "projeto": d.get("gizmo"),
-            "mensagens": msgs, "truncado": truncado,
-            "link_local": f"http://127.0.0.1:8765/#/c/{cid}"}
+    return {"id": d.get("id"), "title": d.get("title"), "account": d.get("account"),
+            "created": d.get("create_time"), "updated": d.get("update_time"),
+            "model": d.get("model"), "project": d.get("gizmo"),
+            "messages": msgs, "truncated": truncated,
+            "local_url": f"http://127.0.0.1:8765/#/c/{cid}"}
 
 
-def t_projetos(args, escopo):
-    conta = _esc(escopo) or (args.get("conta") or "").strip()
-    saida = []
+def t_projects(args, scope):
+    ids = scope_list(scope)
+    if not ids and (args.get("account") or "").strip():
+        ids = [args["account"].strip()]
+    out = []
     for p in sorted(BASE.glob("projects-*.json")):
         acc = p.stem.replace("projects-", "")
-        if conta and acc != conta:
+        if ids and acc not in ids:
             continue
         try:
-            dados = json.loads(p.read_text())
+            data = json.loads(p.read_text())
         except Exception:
             continue
-        for it in (dados.get("items") or []):
-            saida.append({"id": it.get("id"), "nome": it.get("name") or it.get("title"),
-                          "conta": acc, "arquivos": len(it.get("files") or [])})
-    saida.sort(key=lambda x: (x["nome"] or "").lower())
-    return {"total": len(saida), "projetos": saida}
+        for it in (data.get("items") or []):
+            out.append({"id": it.get("id"), "name": it.get("name") or it.get("title"),
+                        "account": acc, "files": len(it.get("files") or [])})
+    out.sort(key=lambda x: (x["name"] or "").lower())
+    return {"total": len(out), "projects": out}
 
 
-def t_projeto(args, escopo):
+def t_project(args, scope):
     pid = (args.get("id") or "").strip()
-    conta = _esc(escopo) or (args.get("conta") or "").strip()
-    achado = None
+    ids = scope_list(scope)
+    if not ids and (args.get("account") or "").strip():
+        ids = [args["account"].strip()]
+    found = None
     for p in sorted(BASE.glob("projects-*.json")):
         acc = p.stem.replace("projects-", "")
-        if conta and acc != conta:
+        if ids and acc not in ids:
             continue
         try:
             for it in (json.loads(p.read_text()).get("items") or []):
                 if it.get("id") == pid:
-                    achado = (acc, it); break
+                    found = (acc, it); break
         except Exception:
             continue
-        if achado:
+        if found:
             break
-    if not achado:
-        return {"erro": f"projeto {pid} não encontrado"}
-    acc, it = achado
+    if not found:
+        return {"error": f"project {pid} not found"}
+    acc, it = found
     con = db()
     try:
         convs = [dict(r) for r in con.execute(
@@ -270,168 +296,182 @@ def t_projeto(args, escopo):
             "WHERE gizmo = ? ORDER BY update_time DESC LIMIT 200", (pid,))]
     finally:
         con.close()
-    arquivos = [{"nome": f.get("name") or f.get("file_name") or f.get("id"),
-                 "tamanho": f.get("size")} for f in (it.get("files") or [])]
-    return {"id": pid, "nome": it.get("name") or it.get("title"), "conta": acc,
-            "conversas": convs, "arquivos": arquivos}
+    files = [{"name": f.get("name") or f.get("file_name") or f.get("id"),
+              "size": f.get("size")} for f in (it.get("files") or [])]
+    return {"id": pid, "name": it.get("name") or it.get("title"), "account": acc,
+            "conversations": convs, "files": files}
 
 
-def t_sensiveis(args, escopo):
-    tipo = (args.get("tipo") or "").strip()
-    conta = _esc(escopo) or (args.get("conta") or "").strip()
-    limite = min(int(args.get("limite") or 20), 100)
-    cond, arg = [], []
-    if tipo:
-        cond.append("kind = ?"); arg.append(tipo)
-    if conta:
-        cond.append("account = ?"); arg.append(conta)
-    where = ("WHERE " + " AND ".join(cond)) if cond else ""
+def t_sensitive(args, scope):
+    kind = (args.get("kind") or "").strip()
+    limit = min(int(args.get("limit") or 20), 100)
+    cond, arg = account_filter(scope)
+    parts, args_sql = ([cond], list(arg)) if cond else ([], [])
+    if not cond and (args.get("account") or "").strip():
+        parts.append("account = ?"); args_sql.append(args["account"].strip())
+    if kind:
+        parts.append("kind = ?"); args_sql.append(kind)
+    where = ("WHERE " + " AND ".join(parts)) if parts else ""
     con = db()
     try:
-        if args.get("por_conversa"):
-            linhas = con.execute(
-                f"SELECT kind, value, COUNT(DISTINCT conv_id) n_conv, COUNT(*) n "
-                f"FROM pii {where} GROUP BY kind, value ORDER BY n_conv DESC LIMIT ?",
-                (*arg, limite)).fetchall()
-            return {"itens": [dict(r) for r in linhas]}
-        resumo = con.execute(
-            f"SELECT kind, COUNT(*) achados, COUNT(DISTINCT conv_id) conversas "
-            f"FROM pii {where} GROUP BY kind ORDER BY achados DESC", arg).fetchall()
-        return {"tipos": [dict(r) for r in resumo],
-                "dica": "use por_conversa=true para ver os valores repetidos"}
+        if args.get("group_by_value"):
+            rows = con.execute(
+                f"SELECT kind, value, COUNT(DISTINCT conv_id) conversations, COUNT(*) findings "
+                f"FROM pii {where} GROUP BY kind, value ORDER BY conversations DESC LIMIT ?",
+                (*args_sql, limit)).fetchall()
+            return {"items": [dict(r) for r in rows]}
+        rows = con.execute(
+            f"SELECT kind, COUNT(*) findings, COUNT(DISTINCT conv_id) conversations "
+            f"FROM pii {where} GROUP BY kind ORDER BY findings DESC", args_sql).fetchall()
+        return {"kinds": [dict(r) for r in rows],
+                "tip": "pass group_by_value=true to see which values repeat across conversations"}
     finally:
         con.close()
 
 
-def t_exportar(args, escopo):
+def t_export(args, scope):
     cid = (args.get("id") or "").strip()
     if not cid:
-        return {"erro": "informe 'id'"}
-    ok, msg = pertence(cid, escopo)
+        return {"error": "missing 'id'"}
+    ok, msg = allowed(cid, scope)
     if not ok:
-        return {"erro": msg}
+        return {"error": msg}
     import export as ex
-    acc = dono(cid, escopo)
-    nome, bruto = ex.conv_md_bytes(cid, acc)
-    if not bruto:
-        return {"erro": "conversa não encontrada"}
-    texto, truncado = corta(bruto.decode("utf-8", "replace"))
+    name, raw = ex.conv_md_bytes(cid, owner(cid))
+    if not raw:
+        return {"error": "conversation not found"}
+    text, truncated = cut(raw.decode("utf-8", "replace"))
     con = db()
     try:
-        titulo = con.execute("SELECT title FROM conv WHERE id = ?", (cid,)).fetchone()["title"]
+        title = con.execute("SELECT title FROM conv WHERE id = ?", (cid,)).fetchone()["title"]
     finally:
         con.close()
-    return {"id": cid, "titulo": titulo, "arquivo": nome, "truncado": truncado,
-            "markdown": texto}
+    return {"id": cid, "title": title, "filename": name, "truncated": truncated,
+            "markdown": text}
 
 
-def t_anexos(args, escopo):
+def t_attachments(args, scope):
     cid = (args.get("id") or "").strip()
     if not cid:
-        return {"erro": "informe 'id'"}
-    ok, msg = pertence(cid, escopo)
+        return {"error": "missing 'id'"}
+    ok, msg = allowed(cid, scope)
     if not ok:
-        return {"erro": msg}
+        return {"error": msg}
     import files as fm
-    acc = dono(cid, escopo)
-    itens = []
+    acc = owner(cid)
+    items = []
     for e in fm.conv_files(acc, cid):
-        itens.append({"nome": e.get("name"), "tipo": e.get("mime"),
-                      "local": bool(e.get("available")), "indisponivel": bool(e.get("gone")),
-                      "arquivo": str(fm.local_file(acc, e["file_id"]) or "")})
-    return {"total": len(itens), "anexos": itens}
+        items.append({"name": e.get("name"), "mime": e.get("mime"),
+                      "downloaded": bool(e.get("available")),
+                      "unavailable": bool(e.get("gone")),
+                      "path": str(fm.local_file(acc, e["file_id"]) or "")})
+    return {"total": len(items), "attachments": items}
 
 
-FERRAMENTAS = [
-    ("arquivo_estatisticas",
-     "Resumo do acervo: conversas, mensagens, período, projetos, anexos e dados sensíveis.",
-     {"type": "object", "properties": {}}, t_estatisticas),
-    ("buscar_conversas",
-     "Busca full-text nas mensagens (FTS5, sem acento, com prefixo) e devolve conversas "
-     "com um trecho destacado entre « ».",
+TOOLS = [
+    ("archive_stats",
+     "Overview of the archive: conversations, messages, period, projects, attachments and "
+     "sensitive-data findings. Start here to learn what exists before searching.",
+     {"type": "object", "properties": {}}, t_archive_stats),
+    ("search_conversations",
+     "Full-text search across every message (SQLite FTS5, accent-insensitive, prefix match). "
+     "Returns conversations with a highlighted snippet delimited by « ».",
      {"type": "object",
-      "properties": {"texto": {"type": "string"},
-                     "conta": {"type": "string", "description": "ignorado quando o MCP já está preso a uma conta"},
-                     "limite": {"type": "integer"}},
-      "required": ["texto"]}, t_buscar),
-    ("listar_conversas",
-     "Lista conversas por data, com filtro opcional de projeto.",
+      "properties": {"query": {"type": "string", "description": "term or phrase"},
+                     "account": {"type": "string",
+                                 "description": "narrow to one account (ignored when the server is scoped)"},
+                     "limit": {"type": "integer", "description": "max conversations (default 10)"}},
+      "required": ["query"]}, t_search),
+    ("list_conversations",
+     "List conversations by date, optionally filtered by project.",
      {"type": "object",
-      "properties": {"conta": {"type": "string"}, "projeto": {"type": "string"},
-                     "ordem": {"type": "string", "enum": ["recentes", "antigas", "criadas"]},
-                     "limite": {"type": "integer"}, "offset": {"type": "integer"}}}, t_listar),
-    ("ler_conversa",
-     "Lê a conversa inteira (papéis, datas, texto).",
+      "properties": {"account": {"type": "string"}, "project": {"type": "string"},
+                     "order": {"type": "string", "enum": ["recent", "oldest", "newest"]},
+                     "limit": {"type": "integer"}, "offset": {"type": "integer"}}}, t_list),
+    ("read_conversation",
+     "Read a whole conversation (roles, timestamps, text). Use after search_conversations.",
      {"type": "object",
       "properties": {"id": {"type": "string"},
-                     "incluir_ferramentas": {"type": "boolean"},
-                     "max_caracteres": {"type": "integer"}},
-      "required": ["id"]}, t_ler),
-    ("listar_projetos", "Lista os projetos (pastas) do ChatGPT.",
-     {"type": "object", "properties": {"conta": {"type": "string"}}}, t_projetos),
-    ("ler_projeto", "Conversas e arquivos de um projeto.",
-     {"type": "object", "properties": {"id": {"type": "string"}, "conta": {"type": "string"}},
-      "required": ["id"]}, t_projeto),
-    ("dados_sensiveis",
-     "CPF, CNPJ, e-mail, telefone, CEP, senha e cartão do acervo, por tipo ou por valor repetido.",
+                     "include_tools": {"type": "boolean",
+                                       "description": "include tool and system messages"},
+                     "max_chars": {"type": "integer", "description": "default 20000"}},
+      "required": ["id"]}, t_read),
+    ("list_projects",
+     "List ChatGPT projects (folders) with id, name and number of files.",
+     {"type": "object", "properties": {"account": {"type": "string"}}}, t_projects),
+    ("read_project",
+     "Details of one project: its conversations and attached files.",
+     {"type": "object", "properties": {"id": {"type": "string"}, "account": {"type": "string"}},
+      "required": ["id"]}, t_project),
+    ("sensitive_data",
+     "CPF/CNPJ, e-mail, phone, postal code, password and card numbers found in the archive, "
+     "grouped by kind or by repeated value.",
      {"type": "object",
-      "properties": {"tipo": {"type": "string", "enum": ["cpf", "cnpj", "email", "telefone",
+      "properties": {"kind": {"type": "string", "enum": ["cpf", "cnpj", "email", "telefone",
                                                         "cep", "senha", "cartao"]},
-                     "conta": {"type": "string"}, "por_conversa": {"type": "boolean"},
-                     "limite": {"type": "integer"}}}, t_sensiveis),
-    ("exportar_markdown", "Conversa em Markdown, como o botão `exportar .md`.",
-     {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}, t_exportar),
-    ("listar_anexos", "Anexos da conversa e caminho local quando já baixado.",
-     {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}, t_anexos),
+                     "account": {"type": "string"},
+                     "group_by_value": {"type": "boolean",
+                                        "description": "true = one row per value, with how many conversations cite it"},
+                     "limit": {"type": "integer"}}}, t_sensitive),
+    ("export_markdown",
+     "Return the conversation as Markdown (frontmatter, date separators, sources) to cite or archive.",
+     {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}, t_export),
+    ("list_attachments",
+     "Attachments of a conversation, with the local path when already downloaded.",
+     {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}, t_attachments),
 ]
 
 
-def chamar(nome, args, escopo=None):
-    for n, _d, _s, fn in FERRAMENTAS:
-        if n == nome:
+def call(name, args, scope=None):
+    for n, _d, _s, fn in TOOLS:
+        if n == name:
             try:
-                return fn(args or {}, escopo)
+                return fn(args or {}, scope)
             except Exception as e:
-                return {"erro": f"{type(e).__name__}: {e}"}
-    return {"erro": f"ferramenta desconhecida: {nome}"}
+                return {"error": f"{type(e).__name__}: {e}"}
+    return {"error": f"unknown tool: {name}"}
 
 
-def lista_ferramentas():
-    return [{"name": n, "description": d, "inputSchema": s} for n, d, s, _ in FERRAMENTAS]
+def tool_list():
+    return [{"name": n, "description": d, "inputSchema": s} for n, d, s, _ in TOOLS]
 
 
-def tratar(msg, escopo=None):
-    """Processa uma mensagem JSON-RPC e devolve a resposta (ou None)."""
-    metodo = msg.get("method")
+def handle(msg, scope=None):
+    """Handle one JSON-RPC message and return the response (or None)."""
+    method = msg.get("method")
     i = msg.get("id")
     params = msg.get("params") or {}
-    if metodo == "initialize":
-        info = {"protocolVersion": params.get("protocolVersion") or PROTOCOLO,
+    ids = scope_list(scope)
+
+    if method == "initialize":
+        name = "chatgpt-explorer"
+        if ids:
+            name += " (" + ", ".join(c[:8] for c in ids) + ")"
+        info = {"protocolVersion": params.get("protocolVersion") or PROTOCOL,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "chatgpt-explorer", "version": "1.1.0"},
-                "instructions": "Acervo local e SOMENTE LEITURA das conversas do ChatGPT. "
-                                "Não existe ferramenta para criar, editar ou apagar nada."}
-        if escopo:
-            info["serverInfo"]["name"] = f"chatgpt-explorer ({escopo[:8]})"
-            info["instructions"] += f" Esta instância atende apenas a conta {escopo}."
+                "serverInfo": {"name": name, "version": "2.0.0"},
+                "instructions": "Local, READ-ONLY archive of the user's ChatGPT history. "
+                                "There is no tool that creates, edits, deletes or sends anything."}
+        if ids:
+            info["instructions"] += " This instance only sees: " + ", ".join(ids) + "."
         return {"jsonrpc": "2.0", "id": i, "result": info}
-    if metodo in ("notifications/initialized", "initialized"):
+    if method in ("notifications/initialized", "initialized"):
         return None
-    if metodo == "ping":
+    if method == "ping":
         return {"jsonrpc": "2.0", "id": i, "result": {}}
-    if metodo == "tools/list":
-        return {"jsonrpc": "2.0", "id": i, "result": {"tools": lista_ferramentas()}}
-    if metodo == "tools/call":
-        saida = chamar(params.get("name"), params.get("arguments") or {}, escopo)
-        erro = isinstance(saida, dict) and saida.get("erro")
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": i, "result": {"tools": tool_list()}}
+    if method == "tools/call":
+        out = call(params.get("name"), params.get("arguments") or {}, scope)
+        failed = isinstance(out, dict) and out.get("error")
         return {"jsonrpc": "2.0", "id": i,
                 "result": {"content": [{"type": "text",
-                                        "text": json.dumps(saida, ensure_ascii=False, indent=2)}],
-                           "isError": bool(erro)}}
-    if metodo in ("resources/list", "prompts/list"):
-        chave = "resources" if metodo.startswith("resources") else "prompts"
-        return {"jsonrpc": "2.0", "id": i, "result": {chave: []}}
+                                        "text": json.dumps(out, ensure_ascii=False, indent=2)}],
+                           "isError": bool(failed)}}
+    if method in ("resources/list", "prompts/list"):
+        key = "resources" if method.startswith("resources") else "prompts"
+        return {"jsonrpc": "2.0", "id": i, "result": {key: []}}
     if i is None:
         return None
     return {"jsonrpc": "2.0", "id": i,
-            "error": {"code": -32601, "message": f"método não suportado: {metodo}"}}
+            "error": {"code": -32601, "message": f"unsupported method: {method}"}}

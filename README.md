@@ -8,6 +8,18 @@ in a volume you mount, and nothing is uploaded anywhere.
 
 > Not affiliated with OpenAI. It reads only what your own account already holds.
 
+![Search and recent conversations](docs/welcome.png)
+
+<details>
+<summary>More screenshots</summary>
+
+![Reading a conversation](docs/conversation.png)
+
+![MCP keys with per-account scope](docs/mcp-keys.png)
+</details>
+
+*(Screenshots use fictional data.)*
+
 ---
 
 ## Why
@@ -84,32 +96,48 @@ Background sync: `python3 sync_cron.py` (conversations) and `python3 sync_files.
 
 ## MCP (AI agents)
 
-Two transports, one tool set (`mcp_core.py`), always scoped to what you allow.
+Two transports, one tool set (`mcp_core.py`). Every key carries a **scope**: all accounts, or a
+specific list of them. An agent configured for one account cannot read another, and the check
+happens on the server — a valid conversation id from outside the scope is refused.
 
-**HTTP — one endpoint per account**, so an agent configured for account A cannot read account B:
+### Keys and scopes (HTTP)
 
+In **gerir → MCP para agentes de IA** you create keys. Each one gets an id, a token, a scope and
+a paste-ready JSON block:
+
+```json
+{"mcpServers": {"chatgpt-explorer": {"type": "http",
+  "url": "http://192.168.0.10:8765/mcp/<key_id>",
+  "headers": {"Authorization": "Bearer <token>"}}}}
 ```
-POST http://<host>:8765/mcp/<account_id>
-Authorization: Bearer <per-account token>
-```
 
-The URL and token appear in the UI under **gerir → MCP para agentes de IA**, with copy buttons
-and a paste-ready JSON block. Each request is scoped server-side: queries are filtered by
-`account`, and per-conversation tools verify ownership — a valid id from another account is
-refused.
+Create one key per client — "Claude Desktop (personal account)", "CI agent (all accounts)" — and
+revoke it alone later. `novo token` rotates a key, `apagar` deletes it.
 
-**stdio**, for clients that spawn a process:
+### stdio
 
 ```json
 {"mcpServers": {"chatgpt-explorer": {"command": "python3",
-  "args": ["/path/to/mcp_archive.py"]}}}
+  "args": ["/path/to/mcp_archive.py", "--accounts", "<id>,<id>"]}}}
 ```
 
-Add `--conta <account_id>` (or `MCP_CONTA`) to pin a stdio instance to a single account.
+Omit `--accounts` (or set `MCP_ACCOUNTS`) to expose everything; pass one or more ids to pin the
+process to those accounts.
 
-Tools: `arquivo_estatisticas`, `buscar_conversas`, `listar_conversas`, `ler_conversa`,
-`listar_projetos`, `ler_projeto`, `dados_sensiveis`, `exportar_markdown`, `listar_anexos`.
-There is no write tool and no tool that talks to chatgpt.com.
+### Tools
+
+| tool | what it does |
+|---|---|
+| `archive_stats` | totals, period, projects, attachments, sensitive-data findings, accounts in scope |
+| `search_conversations` | FTS5 search across messages, snippet highlighted with « » |
+| `list_conversations` | list by date, filter by project |
+| `read_conversation` | whole conversation, roles and timestamps, with a character budget |
+| `list_projects` / `read_project` | folders, their conversations and files |
+| `sensitive_data` | CPF/CNPJ, e-mail, phone, postal code, password, card — by kind or by repeated value |
+| `export_markdown` | the conversation as Markdown, same as the export button |
+| `list_attachments` | attachments plus the local path when downloaded |
+
+There is no write tool, and no tool that talks to chatgpt.com.
 
 ## Read-only, enforced
 

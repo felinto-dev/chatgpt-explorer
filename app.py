@@ -508,37 +508,92 @@ def api_projects(params):
     return data
 
 
-def _mcp_tokens_path():
-    return ARCHIVE_BASE / "mcp_tokens.json"
+def _mcp_keys_path():
+    return ARCHIVE_BASE / "mcp_keys.json"
 
 
-def _mcp_tokens():
+def _mcp_load():
+    """Chaves de acesso MCP: cada uma tem escopo (todas as contas ou uma lista)."""
     try:
-        return json.loads(_mcp_tokens_path().read_text())
+        dados = json.loads(_mcp_keys_path().read_text())
     except Exception:
-        return {}
+        dados = {}
+    chaves = dados.get("keys")
+    if isinstance(chaves, list):
+        return chaves
+    # migração do modelo antigo (um token por conta em mcp_tokens.json)
+    antigas = {}
+    try:
+        antigas = json.loads((ARCHIVE_BASE / "mcp_tokens.json").read_text())
+    except Exception:
+        pass
+    chaves = []
+    for acc, tok in antigas.items():
+        chaves.append({"id": secrets.token_hex(4), "label": f"conta {acc[:8]}",
+                       "token": tok, "accounts": [acc], "created": int(time.time())})
+    if chaves:
+        chaves.append({"id": secrets.token_hex(4), "label": "todas as contas",
+                       "token": secrets.token_urlsafe(24), "accounts": ["*"],
+                       "created": int(time.time())})
+        _mcp_save(chaves)
+    return chaves
 
 
-def _mcp_token(account_id, rotate=False):
-    """Token do endpoint MCP desta conta. Criado na primeira vez, 600 no disco."""
-    d = _mcp_tokens()
-    if rotate or not d.get(account_id):
-        d[account_id] = secrets.token_urlsafe(24)
-        p = _mcp_tokens_path()
-        p.write_text(json.dumps(d, indent=1))
-        try:
-            os.chmod(p, 0o600)
-        except Exception:
-            pass
-    return d[account_id]
+def _mcp_save(chaves):
+    p = _mcp_keys_path()
+    p.write_text(json.dumps({"keys": chaves}, indent=1))
+    try:
+        os.chmod(p, 0o600)
+    except Exception:
+        pass
 
 
-def _mcp_ok(account_id, header):
-    alvo = (_mcp_tokens().get(account_id) or "").strip()
+def _mcp_norm_scope(accounts):
+    if not accounts or accounts == ["*"]:
+        return ["*"]
+    return [str(a).strip() for a in accounts if str(a).strip()]
+
+
+def _mcp_new_key(label, accounts):
+    chaves = _mcp_load()
+    chave = {"id": secrets.token_hex(4), "label": (label or "").strip() or "chave",
+             "token": secrets.token_urlsafe(24), "accounts": _mcp_norm_scope(accounts),
+             "created": int(time.time())}
+    chaves.append(chave)
+    _mcp_save(chaves)
+    return chave
+
+
+def _mcp_resolve(ident):
+    """Aceita o id de uma chave ou o id de uma conta (compatibilidade). Retorna a chave."""
+    chaves = _mcp_load()
+    for c in chaves:
+        if c.get("id") == ident:
+            return c
+    for c in chaves:
+        if c.get("accounts") == [ident]:
+            return c
+    # /mcp/<account_id> pedido pela primeira vez: cria a chave daquela conta
+    try:
+        import accounts as acc_mod
+        if any(a["id"] == ident for a in acc_mod.list_accounts()):
+            return _mcp_new_key(f"conta {ident[:8]}", [ident])
+    except Exception:
+        pass
+    return None
+
+
+def _mcp_ok(chave, header):
+    alvo = (chave.get("token") or "").strip()
     tok = (header or "").strip()
     if tok.lower().startswith("bearer "):
         tok = tok[7:].strip()
     return bool(alvo) and bool(tok) and hmac.compare_digest(tok, alvo)
+
+
+def _mcp_scope(chave):
+    contas = chave.get("accounts") or ["*"]
+    return None if contas == ["*"] or "*" in contas else contas
 
 
 def _lan_ip():
@@ -553,38 +608,64 @@ def _lan_ip():
         s.close()
 
 
-def api_mcp_config(params=None):
-    """Configuração pronta para colar num cliente MCP (uma conta por endpoint)."""
-    p = params or {}
+def api_mcp_keys(params=None):
+    """Chaves MCP com URL, token e escopo — é o que o painel gerir mostra."""
     import accounts as acc_mod
-    pedido = (p.get("account") or "").strip()
-    contas = acc_mod.list_accounts()
-    if not contas:
-        return {"error": "nenhuma conta cadastrada"}
-    escolhidas = [c for c in contas if c["id"] == pedido] if pedido else contas
+    try:
+        contas = {c["id"]: c.get("label") or c["id"] for c in acc_mod.list_accounts()}
+    except Exception:
+        contas = {}
     ip, porta = _lan_ip(), PORT
     saida = []
-    for c in escolhidas:
-        tok = _mcp_token(c["id"])
+    for c in _mcp_load():
+        escopo = c.get("accounts") or ["*"]
         url = f"http://{ip}:{porta}/mcp/{c['id']}"
+        if escopo == ["*"]:
+            rotulo_escopo, detalhe = "todas as contas", list(contas.values())
+        else:
+            rotulo_escopo = "1 conta" if len(escopo) == 1 else f"{len(escopo)} contas"
+            detalhe = [contas.get(a, a[:8]) for a in escopo]
         saida.append({
-            "id": c["id"], "label": c["label"], "email": c.get("email"),
-            "conversas": c.get("conversations_local") or c.get("index_total"),
-            "url": url,
-            "url_local": f"http://127.0.0.1:{porta}/mcp/{c['id']}",
-            "token": tok,
+            "id": c["id"], "label": c.get("label"), "accounts": escopo,
+            "scope_label": rotulo_escopo, "scope_detail": detalhe,
+            "url": url, "url_local": f"http://127.0.0.1:{porta}/mcp/{c['id']}",
+            "token": c.get("token"), "created": c.get("created"),
             "snippet": json.dumps({"mcpServers": {"chatgpt-explorer": {
                 "type": "http", "url": url,
-                "headers": {"Authorization": "Bearer " + tok}}}}, indent=2, ensure_ascii=False),
+                "headers": {"Authorization": "Bearer " + c["token"]}}}},
+                indent=2, ensure_ascii=False),
         })
-    return {"items": saida, "ferramentas": 9, "somente_leitura": True}
+    return {"items": saida, "accounts": [{"id": k, "label": v} for k, v in contas.items()],
+            "tools": 9, "read_only": True}
 
 
-def api_mcp_rotate(params=None):
-    acc = ((params or {}).get("account") or "").strip()
-    if not acc:
-        return {"ok": False, "error": "informe a conta"}
-    return {"ok": True, "token": _mcp_token(acc, rotate=True)}
+def api_mcp_key_create(params=None):
+    p = params or {}
+    contas = p.get("accounts")
+    if p.get("all"):
+        contas = ["*"]
+    if not contas:
+        return {"ok": False, "error": "escolha ao menos uma conta (ou todas)"}
+    chave = _mcp_new_key(p.get("label"), contas)
+    return {"ok": True, "id": chave["id"], "token": chave["token"]}
+
+
+def api_mcp_key_rotate(params=None):
+    ident = ((params or {}).get("id") or "").strip()
+    chaves = _mcp_load()
+    for c in chaves:
+        if c.get("id") == ident:
+            c["token"] = secrets.token_urlsafe(24)
+            _mcp_save(chaves)
+            return {"ok": True, "token": c["token"]}
+    return {"ok": False, "error": "chave não encontrada"}
+
+
+def api_mcp_key_delete(params=None):
+    ident = ((params or {}).get("id") or "").strip()
+    chaves = [c for c in _mcp_load() if c.get("id") != ident]
+    _mcp_save(chaves)
+    return {"ok": True}
 
 
 def api_accounts(params=None):
@@ -646,7 +727,7 @@ def api_status(params=None):
     }
 
 
-ROUTES = {"/api/accounts": api_accounts, "/api/mcp/config": api_mcp_config, "/api/status": api_status, "/api/list": api_list,
+ROUTES = {"/api/accounts": api_accounts, "/api/mcp/keys": api_mcp_keys, "/api/status": api_status, "/api/list": api_list,
           "/api/conversation": api_conv, "/api/stats": api_stats,
           "/api/files": api_files, "/api/files/stats": api_files_stats,
           "/api/online": api_online, "/api/fetch": api_fetch, "/api/projects": api_projects,
@@ -714,13 +795,17 @@ class H(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def _mcp(self, u):
-        """Endpoint MCP: /mcp/<account_id>. Autentica pelo Bearer do token da conta."""
+        """Endpoint MCP: /mcp/<key_id> (ou o id da conta, por compatibilidade)."""
         import mcp_core
-        acc = u.path[len("/mcp"):].strip("/").split("/")[0]
-        if u.path.rstrip("/") == "/mcp" or not acc:
-            return self._send_json({"error": "use /mcp/<conta> — veja a URL no painel gerir"}, 404)
-        if not _mcp_ok(acc, self.headers.get("Authorization") or ""):
-            return self._send_json({"error": "token inválido para esta conta"}, 401)
+        ident = u.path[len("/mcp"):].strip("/").split("/")[0]
+        if u.path.rstrip("/") == "/mcp" or not ident:
+            return self._send_json({"error": "use /mcp/<chave> — a URL está no painel gerir"}, 404)
+        chave = _mcp_resolve(ident)
+        if not chave:
+            return self._send_json({"error": "endpoint desconhecido"}, 404)
+        if not _mcp_ok(chave, self.headers.get("Authorization") or ""):
+            return self._send_json({"error": "token inválido para esta chave"}, 401)
+        escopo = _mcp_scope(chave)
         try:
             n = int(self.headers.get("Content-Length") or 0)
             corpo = self.rfile.read(n) if n else b""
@@ -729,7 +814,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._send_json({"jsonrpc": "2.0", "id": None,
                                     "error": {"code": -32700, "message": "JSON inválido"}}, 400)
         lote = msg if isinstance(msg, list) else [msg]
-        respostas = [r for r in (mcp_core.tratar(m, acc) for m in lote
+        respostas = [r for r in (mcp_core.handle(m, escopo) for m in lote
                                  if isinstance(m, dict)) if r is not None]
         if not respostas:
             self.send_response(202)
@@ -758,7 +843,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if u.path.startswith("/mcp"):
             return self._mcp(u)
-        if u.path == "/api/mcp/rotate":
+        if u.path in ("/api/mcp/keys/create", "/api/mcp/keys/rotate", "/api/mcp/keys/delete"):
             if not _valid_session(self.headers.get("X-Auth-Token") or ""):
                 return self._send_json({"error": "não autenticado"}, 401)
             try:
@@ -766,7 +851,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                 data = json.loads(self.rfile.read(n) or b"{}")
             except Exception:
                 data = {}
-            return self._send_json(api_mcp_rotate(data))
+            fn = {"/api/mcp/keys/create": api_mcp_key_create,
+                  "/api/mcp/keys/rotate": api_mcp_key_rotate,
+                  "/api/mcp/keys/delete": api_mcp_key_delete}[u.path]
+            return self._send_json(fn(data))
         if u.path == "/api/accounts/renew":
             if not _valid_session(self.headers.get("X-Auth-Token") or ""):
                 return self._send_json({"error": "não autenticado"}, 401)
