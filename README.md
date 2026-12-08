@@ -15,11 +15,13 @@ in a volume you mount, and nothing is uploaded anywhere.
 ![Search and recent conversations](docs/welcome.png)
 
 <details>
-<summary>More screenshots</summary>
+<summary>More screenshots (and Spanish)</summary>
 
 ![Reading a conversation](docs/conversation.png)
 
 ![MCP keys with per-account scope](docs/mcp-keys.png)
+
+![Spanish UI](docs/welcome-es.png)
 </details>
 
 *(Screenshots use fictional data.)*
@@ -31,6 +33,11 @@ in a volume you mount, and nothing is uploaded anywhere.
 ChatGPT's web UI is a chat, not an archive: no full-text search across years, no filters by
 project, no way to inspect what the model was doing behind an answer, no easy export. This
 project turns your own history into a browsable, searchable local database.
+
+## Languages
+
+The UI ships in **English** (default), **Brazilian Portuguese** and **Spanish**, selected from the
+header. The choice is stored per browser; the server never sees it, and dates follow the locale.
 
 ## What it does
 

@@ -415,7 +415,10 @@ input[type=search]::placeholder{color:var(--faint)}
 input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
   box-shadow:0 0 0 3px rgba(122,162,255,.12)}
 
-.listtools{display:flex;align-items:center;gap:2px;padding:2px 12px 6px}
+.listtools{display:flex;align-items:center;gap:2px;padding:2px 12px 6px;overflow:hidden}
+.listtools .sortbtn{flex:0 0 auto;white-space:nowrap}
+.listtools .tg{flex:0 1 auto;min-width:0;overflow:hidden}
+.listtools .tg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sortbtn{background:transparent;border:0;color:var(--faint);font:inherit;font-size:11.5px;
   border-radius:7px;padding:5px 8px;cursor:pointer}
 .sortbtn:hover{background:var(--surface);color:var(--fg)}
@@ -838,7 +841,7 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
       <input type="search" id="q" data-i18n-ph="nav.filter" placeholder="Filter conversations…" autocomplete="off" spellcheck="false">
     </div>
     <div class="listtools">
-      <button class="sortbtn" id="sort" data-i18n-title="nav.sortTitle" title="Sort conversations">↓ recent</button>
+      <button class="sortbtn" id="sort" data-i18n="nav.sortRecent" title="Sort conversations">↓ recent</button>
       <label class="tg" data-i18n-title="nav.onlineTitle" title="Also search conversations that are not downloaded yet"><input type="checkbox" id="online"> <span data-i18n="nav.online">search account</span></label>
     </div>
     <div class="listhead"><span id="count">—</span><span id="hint"></span></div>
@@ -1000,6 +1003,10 @@ Object.assign(I18N.es, {"stats.line":"{c} conversaciones · {m} mensajes · {a} 
 Object.assign(I18N.en, {"time.dayOne":"1 day","time.hourOne":"1 hour","time.minuteOne":"1 minute"});
 Object.assign(I18N.pt, {"time.dayOne":"1 dia","time.hourOne":"1 hora","time.minuteOne":"1 minuto"});
 Object.assign(I18N.es, {"time.dayOne":"1 día","time.hourOne":"1 hora","time.minuteOne":"1 minuto"});
+
+Object.assign(I18N.en, {"tools.reasoning":"reasoning ({n})","tools.sources":"sources ({n})","tools.tool":"tool"});
+Object.assign(I18N.pt, {"tools.reasoning":"raciocínio ({n})","tools.sources":"fontes ({n})","tools.tool":"ferramenta"});
+Object.assign(I18N.es, {"tools.reasoning":"razonamiento ({n})","tools.sources":"fuentes ({n})","tools.tool":"herramienta"});
 const LANGS = [["en","EN"],["pt","PT"],["es","ES"]];
 let LANG = (localStorage.getItem("ce_lang") || (navigator.language || "en").slice(0,2)).toLowerCase();
 if(!I18N[LANG]) LANG = "en";
@@ -1400,7 +1407,7 @@ function toolBlock(m){
 function thinkBlock(x){
   const partes = [];
   if(x.thoughts && x.thoughts.length){
-    partes.push('<details class="think"><summary>raciocínio (' + x.thoughts.length + ')</summary>' +
+    partes.push('<details class="think"><summary>' + esc(t('tools.reasoning', {n: x.thoughts.length})) + '</summary>' +
       '<ul>' + x.thoughts.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></details>');
   }
   if(x.recap) partes.push('<div class="recap">' + esc(x.recap) + '</div>');
@@ -1426,7 +1433,7 @@ function srcBlock(x){
            (r.s ? '<div class="dom2" style="margin-top:2px">' + esc(r.s) + '</div>' : '') + '</li>';
   }).join('');
   const aberto = refs.length <= 3 ? ' open' : '';
-  return '<details class="srcs"' + aberto + '><summary>fontes (' + refs.length + ')</summary>' +
+  return '<details class="srcs"' + aberto + '><summary>' + esc(t('tools.sources', {n: refs.length})) + '</summary>' +
     '<ol>' + itens + '</ol></details>';
 }
 
@@ -1850,7 +1857,7 @@ async function openConv(id, push){
       parts.push('<div class="daysep" data-ts="' + (m.ts || '') + '">' + fmtLong(m.ts) + '</div>');
     }
     const label = m.role === 'user' ? 'você'
-      : (m.role === 'assistant' ? 'gpt' : (m.role === 'tool' ? 'ferramenta' : m.role));
+      : (m.role === 'assistant' ? 'gpt' : (m.role === 'tool' ? t('tools.tool') : m.role));
     const hh = fmtTime(m.ts);
     const semTexto = !m.text && !(m.x && m.x.tool);
     parts.push('<div class="msg ' + (m.role === 'user' ? 'user' :
@@ -2611,8 +2618,8 @@ $('#copymd').onclick = e => { if(!state.curConv) return toast('abra uma conversa
 $('#sort').onclick = () => {
   state.sort = state.sort === 'updated' ? 'oldest' : 'updated';
   const recente = state.sort === 'updated';
-  $('#sort').textContent = recente ? '↓ recentes' : '↑ mais antigas';
-  $('#sort').title = recente ? 'Ordenar pelas mais antigas' : 'Ordenar pelas mais recentes';
+  $('#sort').textContent = t(recente ? 'nav.sortRecent' : 'nav.sortOldest');
+  $('#sort').title = t(recente ? 'nav.sortOldest' : 'nav.sortRecent');
   loadList(true);
 };
 document.addEventListener('keydown', e => {
