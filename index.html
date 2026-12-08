@@ -14,7 +14,7 @@
   body{
     background:var(--bg); color:var(--fg);
     font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;
-    display:grid; grid-template-rows:auto 1fr; overflow:hidden;
+    display:flex; flex-direction:column; overflow:hidden;
   }
   header{
     display:flex; align-items:center; gap:14px; padding:10px 16px;
@@ -372,6 +372,9 @@ header .stats{font-size:12px;color:var(--faint);font-weight:400}
 header .hbtn{background:transparent;border:1px solid transparent;color:var(--dim);
   font:inherit;font-size:12.5px;padding:6px 12px;border-radius:8px;cursor:pointer}
 header .hbtn:hover{background:var(--surface);color:var(--fg);border-color:var(--line)}
+header .lang{background:transparent;border:1px solid var(--line);color:var(--dim);font:inherit;
+  font-size:11.5px;padding:4px 6px;border-radius:8px;cursor:pointer;margin-left:4px}
+header .lang:hover{border-color:var(--line2);color:var(--fg)}
 header .hbtn .pdot{display:inline-block;width:6px;height:6px;border-radius:50%;
   background:#eab308;margin-right:7px;vertical-align:1px;
   box-shadow:0 0 0 3px rgba(234,179,8,.16)}
@@ -394,7 +397,7 @@ header .hbtn:hover .pdot{box-shadow:0 0 0 3px rgba(234,179,8,.28)}
 #notice .nact:hover{background:rgba(216,166,58,.24);color:#fff}
 
 /* ---------- coluna esquerda ---------- */
-.layout{grid-template-columns:var(--rail) minmax(0,1fr)}
+.layout{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);flex:1;min-height:0}
 .side{background:var(--panel);border-right:1px solid var(--line);
   display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;gap:4px;padding:12px 12px 8px;border:0}
@@ -817,32 +820,34 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
 <header>
   <h1>ChatGPT Explorer</h1>
   <span class="grow"></span>
-  <span class="stats" id="stats">carregando…</span>
-  <button id="piibtn" class="hbtn" title="Dados sensíveis: varrer e revisar (atalho: alt+s)"><span class="pdot"></span>sensíveis</button>
-  <span class="ro"><span class="dot"></span>somente leitura</span>
+  <span class="stats" id="stats" data-i18n="header.loading">loading…</span>
+  <button id="piibtn" class="hbtn" data-i18n-title="header.sensitiveTitle"
+          title="Sensitive data: scan and review (alt+s)"><span class="pdot"></span><span data-i18n="header.sensitive">sensitive</span></button>
+  <span class="ro"><span class="dot"></span><span data-i18n="header.readonly">read-only</span></span>
+  <select id="lang" class="lang" aria-label="Language"></select>
 </header>
 <div id="notice"></div>
 
 <div class="layout">
   <aside class="side">
     <div class="tabs">
-      <button class="tab active" data-tab="chats">Conversas</button>
-      <button class="tab" data-tab="projects">Projetos</button>
+      <button class="tab active" data-tab="chats" data-i18n="nav.chats">Chats</button>
+      <button class="tab" data-tab="projects" data-i18n="nav.projects">Projects</button>
     </div>
     <div class="searchbox" id="searchbox">
-      <input type="search" id="q" placeholder="Filtrar conversas…" autocomplete="off" spellcheck="false">
+      <input type="search" id="q" data-i18n-ph="nav.filter" placeholder="Filter conversations…" autocomplete="off" spellcheck="false">
     </div>
     <div class="listtools">
-      <button class="sortbtn" id="sort" title="Ordenar conversas">↓ recentes</button>
-      <label class="tg" title="Buscar também nas conversas ainda não baixadas, direto na API do ChatGPT"><input type="checkbox" id="online"> buscar na conta</label>
+      <button class="sortbtn" id="sort" data-i18n-title="nav.sortTitle" title="Sort conversations">↓ recent</button>
+      <label class="tg" data-i18n-title="nav.onlineTitle" title="Also search conversations that are not downloaded yet"><input type="checkbox" id="online"> <span data-i18n="nav.online">search account</span></label>
     </div>
     <div class="listhead"><span id="count">—</span><span id="hint"></span></div>
     <div class="list" id="list"></div>
     <div class="sidefoot">
       <div class="accbar">
-        <select id="accsel" title="Conta"></select>
-        <button id="accmng" title="Gerir a conta selecionada">gerir</button>
-        <button id="accadd" title="Adicionar conta">+ conta</button>
+        <select id="accsel" data-i18n-title="nav.account" title="Account"></select>
+        <button id="accmng" data-i18n-title="nav.manageTitle" title="Manage the selected account" data-i18n="nav.manage">manage</button>
+        <button id="accadd" data-i18n-title="nav.addTitle" title="Add an account" data-i18n="nav.add">+ account</button>
       </div>
       <span id="accstat"><span class="dot"></span><span class="txt"></span><span class="bar"><i></i></span></span>
     </div>
@@ -854,130 +859,171 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
         <div class="title" id="rtitle"></div>
         <div class="meta"><span id="rmeta"></span><span id="daynow"></span></div>
       </div>
-      <label class="tg" title="Destacar CPF, e-mail, telefone, senha…"><input type="checkbox" id="showpii" checked=""> sensíveis</label>
-      <button class="cp" id="expmd" title="Baixar esta conversa em Markdown">exportar .md</button>
+      <label class="tg" data-i18n-title="reader.highlightTitle" title="Highlight CPF, e-mail, phone, passwords…"><input type="checkbox" id="showpii" checked=""> <span data-i18n="header.sensitive">sensitive</span></label>
+      <button class="cp" id="expmd" data-i18n-title="reader.exportTitle" title="Download this conversation as Markdown" data-i18n="reader.export">export .md</button>
       <details class="more" id="rmore">
-        <summary title="mais opções" aria-label="mais opções">⋯</summary>
+        <summary data-i18n-title="reader.moreTitle" title="more options" aria-label="more options">⋯</summary>
         <div class="moremenu">
-          <label class="mrow"><input type="checkbox" id="showtools"> mostrar ferramentas e fontes</label>
-          <label class="mrow"><input type="checkbox" id="showraw"> mostrar markup bruto</label>
-          <button class="mrow" id="copytext">copiar conversa (texto)</button>
-          <button class="mrow" id="copymd">copiar conversa (.md)</button>
-          <a class="mrow" id="rlink" target="_blank" rel="noreferrer">abrir no ChatGPT ↗</a>
+          <label class="mrow"><input type="checkbox" id="showtools"> <span data-i18n="reader.showTools">show tool calls and sources</span></label>
+          <label class="mrow"><input type="checkbox" id="showraw"> <span data-i18n="reader.showRaw">show raw markup</span></label>
+          <button class="mrow" id="copytext" data-i18n="reader.copyText">copy conversation (text)</button>
+          <button class="mrow" id="copymd" data-i18n="reader.copyMd">copy conversation (.md)</button>
+          <a class="mrow" id="rlink" target="_blank" rel="noreferrer" data-i18n="reader.openOn">open on ChatGPT ↗</a>
         </div>
       </details>
     </div>
     <div class="thread" id="thread"></div>
+  </section>
+</div>
 
 <div id="lightbox"><img alt=""></div>
 
 <div id="mngacc">
   <div class="acard" style="width:560px">
-    <h3>Gerir conta</h3>
+    <h3 data-i18n="manage.title">Manage account</h3>
     <p id="mngwho" style="margin-bottom:16px"></p>
     <div class="acbody">
 
-    <div class="sect2">Apelido</div>
+    <div class="sect2" data-i18n="manage.nickname">Nickname</div>
     <div class="inline">
-      <input id="mnglabel" placeholder="apelido" maxlength="60">
-      <button class="btn" id="mngrename">salvar</button>
+      <input id="mnglabel" data-i18n-ph="manage.nicknamePh" placeholder="nickname" maxlength="60">
+      <button class="btn" id="mngrename" data-i18n="manage.save">save</button>
     </div>
 
-    <div class="sect2">Renovar token <span id="mngdays" class="muted"></span></div>
-    <textarea id="mngtoken" style="height:84px" placeholder="cole aqui o novo accessToken (chatgpt.com/api/auth/session)"></textarea>
+    <div class="sect2"><span data-i18n="manage.renewToken">Renew token</span> <span id="mngdays" class="muted"></span></div>
+    <textarea id="mngtoken" style="height:84px" data-i18n-ph="manage.tokenPh" placeholder="paste the new accessToken here (chatgpt.com/api/auth/session)"></textarea>
     <div class="inline" style="margin-top:8px">
-      <span class="muted" style="font-size:11.5px">Só o accessToken. Nada é enviado para fora.</span>
-      <button class="btn" id="mngrenew">renovar</button>
+      <span class="muted" style="font-size:11.5px" data-i18n="manage.tokenNote">Only the accessToken. Nothing is sent anywhere.</span>
+      <button class="btn" id="mngrenew" data-i18n="manage.renew">renew</button>
     </div>
 
-    <div class="sect2">MCP para agentes de IA <span class="muted">somente leitura</span></div>
+    <div class="sect2"><span data-i18n="mcp.title">MCP for AI agents</span> <span class="muted" data-i18n="header.readonly">read-only</span></div>
     <div id="mcplist" class="mcplist"></div>
     <details class="mcpdet" id="mcpnew">
-      <summary>+ nova chave de acesso</summary>
+      <summary data-i18n="mcp.newKey">+ new access key</summary>
       <div class="mcpform">
-        <input id="mcpnewlabel" placeholder="nome da chave (ex: Claude Desktop)" maxlength="60">
-        <label class="chk"><input type="checkbox" id="mcpall"> todas as contas</label>
+        <input id="mcpnewlabel" data-i18n-ph="mcp.keyNamePh" placeholder="key name (e.g. Claude Desktop)" maxlength="60">
+        <label class="chk"><input type="checkbox" id="mcpall"> <span data-i18n="mcp.allAccounts">all accounts</span></label>
         <div id="mcpaccs" class="mcpaccs"></div>
         <div class="inline" style="margin-top:8px">
           <span class="muted" style="font-size:11px" id="mcpnewinfo"></span>
-          <button class="btn" id="mcpcreate">criar chave</button>
+          <button class="btn" id="mcpcreate" data-i18n="mcp.create">create key</button>
         </div>
       </div>
     </details>
 
-    <div class="sect2">Exportar acervo</div>
-    <label class="chk"><input type="checkbox" id="expfiles"> incluir anexos (aumenta muito o tamanho)</label>
+    <div class="sect2" data-i18n="manage.exportArchive">Export archive</div>
+    <label class="chk"><input type="checkbox" id="expfiles"> <span data-i18n="manage.exportFiles">include attachments (much larger)</span></label>
     <div class="inline" style="margin-top:8px">
       <span class="muted" style="font-size:11.5px" id="expinfo"></span>
-      <button class="btn" id="expzip">baixar .zip</button>
+      <button class="btn" id="expzip" data-i18n="manage.downloadZip">download .zip</button>
     </div>
 
-    <div class="sect2" style="color:#e28a8a">Remover conta</div>
-    <label class="chk"><input type="checkbox" id="mngpurge"> apagar também os arquivos baixados</label>
+    <div class="sect2" style="color:#e28a8a" data-i18n="manage.removeAccount">Remove account</div>
+    <label class="chk"><input type="checkbox" id="mngpurge"> <span data-i18n="manage.purgeFiles">also delete downloaded files</span></label>
     <div class="inline" style="margin-top:8px">
       <span class="muted" style="font-size:11.5px" id="mngcount"></span>
-      <button class="btn danger" id="mngdelete">remover</button>
+      <button class="btn danger" id="mngdelete" data-i18n="manage.remove">remove</button>
     </div>
     </div>
 
     <div class="row">
       <span class="err" id="mngerr"></span>
-      <button class="btn ghost" id="mngclose">fechar</button>
+      <button class="btn ghost" id="mngclose" data-i18n="common.close">close</button>
     </div>
   </div>
 </div>
 
 <div id="piimod">
   <div class="pcard" id="pii">
-    <h3 style="margin:0 0 4px;font-size:15px">Dados sensíveis</h3>
-    <p style="margin:0 0 12px;color:var(--dim);font-size:12px;line-height:1.5" id="piisub">
-      Varredura local do acervo: CPF, CNPJ, e-mail, telefone, cartão, CEP, tokens e senhas.
-    </p>
+    <h3 style="margin:0 0 4px;font-size:15px" data-i18n="pii.title">Sensitive data</h3>
+    <p style="margin:0 0 12px;color:var(--dim);font-size:12px;line-height:1.5" id="piisub"
+       data-i18n="pii.subtitle">Local scan of the archive: CPF/CNPJ, e-mail, phone, card, postal code, tokens and passwords.</p>
     <div id="piichips"></div>
     <div style="display:flex;gap:8px;align-items:center;margin:2px 0 6px">
-      <input id="piiq" placeholder="filtrar por valor (ex: 123456, @gmail, 99999)" autocomplete="off" style="flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+      <input id="piiq" data-i18n-ph="pii.filterPh" placeholder="filter by value (e.g. 123456, @gmail, 99999)" autocomplete="off" style="flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
                     border-radius:7px;padding:6px 9px;font-size:12px">
-      <button class="btn ghost" id="piimodo" title="Alternar entre agrupado por valor e lista por mensagem">agrupado</button>
+      <button class="btn ghost" id="piimodo" data-i18n-title="pii.modeTitle" title="Toggle between grouped by value and list by message" data-i18n="pii.grouped">grouped</button>
     </div>
     <div class="plist" id="piilist"></div>
-    <div class="sect2" style="margin-top:14px">Ocultar ao exportar</div>
+    <div class="sect2" style="margin-top:14px" data-i18n="pii.hideOnExport">Hide on export</div>
     <div id="piihide" style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--dim)"></div>
     <div class="row" style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center">
       <span class="err" id="piiinfo" style="margin-right:auto;color:var(--dim);font-size:11.5px"></span>
-      <button class="btn ghost" id="piiconv">conversa aberta (.md)</button>
-      <button class="btn" id="piizip">acervo (.zip)</button>
-      <button class="btn ghost" id="piiclose">fechar</button>
+      <button class="btn ghost" id="piiconv" data-i18n="pii.exportConv">open conversation (.md)</button>
+      <button class="btn" id="piizip" data-i18n="pii.exportZip">archive (.zip)</button>
+      <button class="btn ghost" id="piiclose" data-i18n="common.close">close</button>
     </div>
   </div>
 </div>
 
 <div id="addacc">
   <div class="acard">
-    <h3>Adicionar conta</h3>
-    <p>Abra o ChatGPT logado na conta que quer arquivar, acesse
-       <b>chatgpt.com/api/auth/session</b> e cole abaixo o valor de <b>accessToken</b>
-       (só ele — o resto do JSON é ignorado).</p>
-    <textarea id="acctoken" placeholder="eyJhbGciOiJSUzI1NiIsImtpZCI6..."></textarea>
-    <input id="acclabel" placeholder="apelido (opcional) — ex: trabalho">
+    <h3 data-i18n="add.title">Add account</h3>
+    <p data-i18n-html="add.help">Open ChatGPT logged into the account you want to archive, go to <b>chatgpt.com/api/auth/session</b> and paste the <b>accessToken</b> value below (only that — the rest of the JSON is ignored).</p>
+    <textarea id="acctoken" placeholder="eyJhbG...ZCI6..."></textarea>
+    <input id="acclabel" data-i18n-ph="add.labelPh" placeholder="nickname (optional) — e.g. work">
     <div class="row">
       <span class="err" id="accerr"></span>
-      <button class="btn ghost" id="acccancel">cancelar</button>
-      <button class="btn" id="accsave">adicionar</button>
+      <button class="btn ghost" id="acccancel" data-i18n="common.cancel">cancel</button>
+      <button class="btn" id="accsave" data-i18n="add.submit">add</button>
     </div>
   </div>
 </div>
 
-<div id="login" >
+<div id="login">
   <div class="lcard">
     <h2>ChatGPT Explorer</h2>
-    <p>Digite a senha para abrir</p>
+    <p data-i18n="login.prompt">Enter the password to open</p>
     <input id="loginpw" type="password" autocomplete="current-password" inputmode="numeric" placeholder="••••••••">
-    <button id="loginbtn">entrar</button>
+    <button id="loginbtn" data-i18n="login.enter">enter</button>
     <div id="loginerr"></div>
   </div>
 </div>
 
 <script>
+/* ---------- i18n ---------- */
+const I18N = {"en": {"header.loading": "loading…","header.sensitive": "sensitive","header.sensitiveTitle": "Sensitive data: scan and review (alt+s)","header.readonly": "read-only","nav.chats": "Chats","nav.projects": "Projects","nav.filter": "Filter conversations…","nav.sortTitle": "Sort conversations","nav.sortRecent": "↓ recent","nav.sortOldest": "↑ oldest","nav.online": "search account","nav.onlineTitle": "Also search conversations that are not downloaded yet","nav.account": "Account","nav.manage": "manage","nav.manageTitle": "Manage the selected account","nav.add": "+ account","nav.addTitle": "Add an account","list.conversations": "{n} conversations","list.conversation": "{n} conversation","list.loadMore": "load more ({a}/{b})","list.empty": "nothing here","list.localIndex": "local index","list.localPlus": "local + whole account","list.questions": "{n} questions","list.question": "{n} question","list.typing": "loading…","group.today": "Today","group.yesterday": "Yesterday","group.week": "Last 7 days","group.month": "Last 30 days","group.older": "Older","welcome.title": "Search your archive","welcome.sub": "{n} conversations on your Mac — local search, nothing leaves this machine.","welcome.searchPh": "Search every message…","welcome.recent": "Recent","welcome.sortByDate": "sort by date","welcome.explore": "Explore","welcome.chipPii": "◆ sensitive data","welcome.chipProjects": "◫ projects","welcome.chipExport": "↧ export archive","reader.export": "export .md","reader.exportTitle": "Download this conversation as Markdown","reader.highlightTitle": "Highlight CPF, e-mail, phone, passwords…","reader.moreTitle": "more options","reader.showTools": "show tool calls and sources","reader.showRaw": "show raw markup","reader.copyText": "copy conversation (text)","reader.copyMd": "copy conversation (.md)","reader.openOn": "open on ChatGPT ↗","reader.messages": "{n} messages","reader.hidden": "{n} hidden","reader.copy": "copy","reader.quote": "quote","reader.copied": "copied","reader.emptyState": "Select a conversation, or search for a word.","common.close": "close","common.cancel": "cancel","common.save": "save","common.delete": "delete","common.copy": "copy","common.show": "show","common.hide": "hide","common.search": "search","manage.title": "Manage account","manage.nickname": "Nickname","manage.nicknamePh": "nickname","manage.save": "save","manage.renewToken": "Renew token","manage.tokenPh": "paste the new accessToken here (chatgpt.com/api/auth/session)","manage.tokenNote": "Only the accessToken. Nothing is sent anywhere.","manage.renew": "renew","manage.exportArchive": "Export archive","manage.exportFiles": "include attachments (much larger)","manage.downloadZip": "download .zip","manage.removeAccount": "Remove account","manage.purgeFiles": "also delete downloaded files","manage.remove": "remove","manage.expiresIn": "expires in {t}","manage.expired": "token expired","manage.missing": "name required","manage.tokenMissing": "paste the new accessToken","manage.downloaded": "{a} of {b} conversations downloaded","mcp.title": "MCP for AI agents","mcp.newKey": "+ new access key","mcp.keyNamePh": "key name (e.g. Claude Desktop)","mcp.allAccounts": "all accounts","mcp.create": "create key","mcp.delete": "delete","mcp.url": "URL","mcp.token": "token","mcp.newToken": "new token","mcp.pasteReady": "paste-ready config","mcp.copyJson": "copy JSON","mcp.noKeys": "no keys yet — create one below.","mcp.scopeOne": "1 account","mcp.scopeMany": "{n} accounts","mcp.scopeAll": "all accounts","mcp.pickAccounts": "choose at least one account","mcp.created": "key created","mcp.rotated": "new token generated","mcp.deleted": "key deleted","mcp.confirmRotate": "A new token invalidates the current one: anything already configured stops working. Continue?","mcp.confirmDelete": "Delete this key? Its endpoint stops responding.","mcp.urlCopied": "URL copied","mcp.tokenCopied": "token copied","mcp.jsonCopied": "JSON copied","mcp.selOne": "{n} account(s) selected","mcp.selNone": "choose the accounts","pii.title": "Sensitive data","pii.subtitle": "Local scan of the archive: CPF/CNPJ, e-mail, phone, card, postal code, tokens and passwords.","pii.filterPh": "filter by value (e.g. 123456, @gmail, 99999)","pii.modeTitle": "Toggle between grouped by value and list by message","pii.grouped": "grouped","pii.flat": "by message","pii.hideOnExport": "Hide on export","pii.exportConv": "open conversation (.md)","pii.exportZip": "archive (.zip)","pii.all": "all","pii.none": "nothing in this filter","pii.found": "{n} findings in {m} conversations of this account. Click to open the excerpt.","pii.noFindings": "No sensitive data found in this account.","pii.values": "{n} values","pii.value": "{n} distinct value","pii.showing": "showing {a} of {b}","pii.occurrences": "{n} occurrences","pii.conversationsN": "{n} conversations","pii.lastSeen": "last seen {d}","pii.loading": "loading…","add.title": "Add account","add.help": "Open ChatGPT logged into the account you want to archive, go to <b>chatgpt.com/api/auth/session</b> and paste the <b>accessToken</b> value below (only that — the rest of the JSON is ignored).","add.labelPh": "nickname (optional) — e.g. work","add.submit": "add","login.prompt": "Enter the password to open","login.enter": "enter","login.expired": "Session expired — type the password again.","login.wrong": "wrong password","notice.expires": "The account token expires in <b>{t}</b>. After that sync stops on its own — reading keeps working.","notice.renew": "renew token","notice.syncOff": "<b>Sync disabled</b> — {reason}. Conversations already saved stay readable and searchable; nothing new is downloaded until the token is renewed.","notice.localOnly": "local index only","time.now": "just now","time.minutes": "{n} min","time.hours": "{n} h","time.days": "{n} d","time.soon": "moments","time.hoursLong": "{n} hours","time.minutesLong": "{n} minutes","time.daysLong": "{n} days","toast.copied": "{what} copied to the clipboard","toast.copyFailed": "could not copy","toast.connectFailed": "connection failed","toast.saved": "saved","toast.downloadFailed": "download failed","projects.title": "Projects","projects.none": "No projects.","projects.files": "Files","projects.conversations": "Conversations","projects.empty": "No conversation of this project is in the local archive."},"pt": {"header.loading": "carregando…","header.sensitive": "sensíveis","header.sensitiveTitle": "Dados sensíveis: varrer e revisar (alt+s)","header.readonly": "somente leitura","nav.chats": "Conversas","nav.projects": "Projetos","nav.filter": "Filtrar conversas…","nav.sortTitle": "Ordenar conversas","nav.sortRecent": "↓ recentes","nav.sortOldest": "↑ antigas","nav.online": "buscar na conta","nav.onlineTitle": "Buscar também nas conversas ainda não baixadas","nav.account": "Conta","nav.manage": "gerir","nav.manageTitle": "Gerir a conta selecionada","nav.add": "+ conta","nav.addTitle": "Adicionar conta","list.conversations": "{n} conversas","list.conversation": "{n} conversa","list.loadMore": "carregar mais ({a}/{b})","list.empty": "nada por aqui","list.localIndex": "índice local","list.localPlus": "local + conta inteira","list.questions": "{n} perguntas","list.question": "{n} pergunta","list.typing": "carregando…","group.today": "Hoje","group.yesterday": "Ontem","group.week": "Últimos 7 dias","group.month": "Últimos 30 dias","group.older": "Mais antigas","welcome.title": "Busque no seu arquivo","welcome.sub": "{n} conversas no seu Mac — pesquisa local, nada sai daqui.","welcome.searchPh": "Buscar em todas as mensagens…","welcome.recent": "Recentes","welcome.sortByDate": "ordenar por data","welcome.explore": "Explorar","welcome.chipPii": "◆ dados sensíveis","welcome.chipProjects": "◫ projetos","welcome.chipExport": "↧ exportar acervo","reader.export": "exportar .md","reader.exportTitle": "Baixar esta conversa em Markdown","reader.highlightTitle": "Destacar CPF, e-mail, telefone, senha…","reader.moreTitle": "mais opções","reader.showTools": "mostrar ferramentas e fontes","reader.showRaw": "mostrar markup bruto","reader.copyText": "copiar conversa (texto)","reader.copyMd": "copiar conversa (.md)","reader.openOn": "abrir no ChatGPT ↗","reader.messages": "{n} mensagens","reader.hidden": "{n} ocultas","reader.copy": "copiar","reader.quote": "citar","reader.copied": "copiado","reader.emptyState": "Selecione uma conversa, ou busque por uma palavra.","common.close": "fechar","common.cancel": "cancelar","common.save": "salvar","common.delete": "apagar","common.copy": "copiar","common.show": "mostrar","common.hide": "esconder","common.search": "buscar","manage.title": "Gerir conta","manage.nickname": "Apelido","manage.nicknamePh": "apelido","manage.save": "salvar","manage.renewToken": "Renovar token","manage.tokenPh": "cole aqui o novo accessToken (chatgpt.com/api/auth/session)","manage.tokenNote": "Só o accessToken. Nada é enviado para fora.","manage.renew": "renovar","manage.exportArchive": "Exportar acervo","manage.exportFiles": "incluir anexos (aumenta muito o tamanho)","manage.downloadZip": "baixar .zip","manage.removeAccount": "Remover conta","manage.purgeFiles": "apagar também os arquivos baixados","manage.remove": "remover","manage.expiresIn": "expira em {t}","manage.expired": "token expirado","manage.missing": "digite um apelido","manage.tokenMissing": "cole o novo accessToken","manage.downloaded": "{a} de {b} conversas baixadas","mcp.title": "MCP para agentes de IA","mcp.newKey": "+ nova chave de acesso","mcp.keyNamePh": "nome da chave (ex: Claude Desktop)","mcp.allAccounts": "todas as contas","mcp.create": "criar chave","mcp.delete": "apagar","mcp.url": "URL","mcp.token": "token","mcp.newToken": "novo token","mcp.pasteReady": "configuração pronta para colar","mcp.copyJson": "copiar JSON","mcp.noKeys": "nenhuma chave ainda — crie uma abaixo.","mcp.scopeOne": "1 conta","mcp.scopeMany": "{n} contas","mcp.scopeAll": "todas as contas","mcp.pickAccounts": "escolha ao menos uma conta","mcp.created": "chave criada","mcp.rotated": "token novo gerado","mcp.deleted": "chave apagada","mcp.confirmRotate": "Gerar um token novo invalida o atual: quem já está configurado para de funcionar. Continuar?","mcp.confirmDelete": "Apagar esta chave? O endpoint deixa de responder.","mcp.urlCopied": "URL copiada","mcp.tokenCopied": "token copiado","mcp.jsonCopied": "JSON copiado","mcp.selOne": "{n} conta(s) selecionada(s)","mcp.selNone": "escolha as contas","pii.title": "Dados sensíveis","pii.subtitle": "Varredura local do acervo: CPF, CNPJ, e-mail, telefone, cartão, CEP, tokens e senhas.","pii.filterPh": "filtrar por valor (ex: 123456, @gmail, 99999)","pii.modeTitle": "Alternar entre agrupado por valor e lista por mensagem","pii.grouped": "agrupado","pii.flat": "por mensagem","pii.hideOnExport": "Ocultar ao exportar","pii.exportConv": "conversa aberta (.md)","pii.exportZip": "acervo (.zip)","pii.all": "todos","pii.none": "nada neste filtro","pii.found": "{n} achados em {m} conversas desta conta. Clique para abrir o trecho.","pii.noFindings": "Nenhum dado sensível encontrado nesta conta.","pii.values": "{n} valores","pii.value": "{n} valor distinto","pii.showing": "exibindo {a} de {b}","pii.occurrences": "{n} ocorrências","pii.conversationsN": "{n} conversas","pii.lastSeen": "visto por último em {d}","pii.loading": "carregando…","add.title": "Adicionar conta","add.help": "Abra o ChatGPT logado na conta que quer arquivar, acesse <b>chatgpt.com/api/auth/session</b> e cole abaixo o valor de <b>accessToken</b> (só ele — o resto do JSON é ignorado).","add.labelPh": "apelido (opcional) — ex: trabalho","add.submit": "adicionar","login.prompt": "Digite a senha para abrir","login.enter": "entrar","login.expired": "Sessão encerrada — digite a senha.","login.wrong": "senha incorreta","notice.expires": "O token da conta expira em <b>{t}</b>. Depois disso a sincronização para sozinha — a leitura continua normal.","notice.renew": "renovar token","notice.syncOff": "<b>Sincronização desativada</b> — {reason}. As conversas já salvas continuam legíveis e pesquisáveis; nenhuma conversa nova será baixada até o token ser renovado.","notice.localOnly": "só índice local","time.now": "agora","time.minutes": "{n} min","time.hours": "{n} h","time.days": "{n} d","time.soon": "instantes","time.hoursLong": "{n} horas","time.minutesLong": "{n} minutos","time.daysLong": "{n} dias","toast.copied": "{what} copiado para a área de transferência","toast.copyFailed": "não deu para copiar","toast.connectFailed": "falha ao conectar","toast.saved": "salvo","toast.downloadFailed": "falhou ao baixar","projects.title": "Projetos","projects.none": "Nenhum projeto.","projects.files": "Arquivos","projects.conversations": "Conversas","projects.empty": "Nenhuma conversa deste projeto está no arquivo local."},"es": {"header.loading": "cargando…","header.sensitive": "sensibles","header.sensitiveTitle": "Datos sensibles: escanear y revisar (alt+s)","header.readonly": "solo lectura","nav.chats": "Conversaciones","nav.projects": "Proyectos","nav.filter": "Filtrar conversaciones…","nav.sortTitle": "Ordenar conversaciones","nav.sortRecent": "↓ recientes","nav.sortOldest": "↑ antiguas","nav.online": "buscar en la cuenta","nav.onlineTitle": "Buscar también en conversaciones aún no descargadas","nav.account": "Cuenta","nav.manage": "gestionar","nav.manageTitle": "Gestionar la cuenta seleccionada","nav.add": "+ cuenta","nav.addTitle": "Añadir cuenta","list.conversations": "{n} conversaciones","list.conversation": "{n} conversación","list.loadMore": "cargar más ({a}/{b})","list.empty": "nada por aquí","list.localIndex": "índice local","list.localPlus": "local + cuenta completa","list.questions": "{n} preguntas","list.question": "{n} pregunta","list.typing": "cargando…","group.today": "Hoy","group.yesterday": "Ayer","group.week": "Últimos 7 días","group.month": "Últimos 30 días","group.older": "Más antiguas","welcome.title": "Busca en tu archivo","welcome.sub": "{n} conversaciones en tu Mac — búsqueda local, nada sale de aquí.","welcome.searchPh": "Buscar en todos los mensajes…","welcome.recent": "Recientes","welcome.sortByDate": "ordenar por fecha","welcome.explore": "Explorar","welcome.chipPii": "◆ datos sensibles","welcome.chipProjects": "◫ proyectos","welcome.chipExport": "↧ exportar archivo","reader.export": "exportar .md","reader.exportTitle": "Descargar esta conversación en Markdown","reader.highlightTitle": "Resaltar CPF, e-mail, teléfono, contraseñas…","reader.moreTitle": "más opciones","reader.showTools": "mostrar herramientas y fuentes","reader.showRaw": "mostrar markup sin formato","reader.copyText": "copiar conversación (texto)","reader.copyMd": "copiar conversación (.md)","reader.openOn": "abrir en ChatGPT ↗","reader.messages": "{n} mensajes","reader.hidden": "{n} ocultas","reader.copy": "copiar","reader.quote": "citar","reader.copied": "copiado","reader.emptyState": "Selecciona una conversación o busca una palabra.","common.close": "cerrar","common.cancel": "cancelar","common.save": "guardar","common.delete": "borrar","common.copy": "copiar","common.show": "mostrar","common.hide": "ocultar","common.search": "buscar","manage.title": "Gestionar cuenta","manage.nickname": "Alias","manage.nicknamePh": "alias","manage.save": "guardar","manage.renewToken": "Renovar token","manage.tokenPh": "pega aquí el nuevo accessToken (chatgpt.com/api/auth/session)","manage.tokenNote": "Solo el accessToken. Nada se envía fuera.","manage.renew": "renovar","manage.exportArchive": "Exportar archivo","manage.exportFiles": "incluir adjuntos (mucho más grande)","manage.downloadZip": "descargar .zip","manage.removeAccount": "Eliminar cuenta","manage.purgeFiles": "borrar también los archivos descargados","manage.remove": "eliminar","manage.expiresIn": "caduca en {t}","manage.expired": "token caducado","manage.missing": "escribe un alias","manage.tokenMissing": "pega el nuevo accessToken","manage.downloaded": "{a} de {b} conversaciones descargadas","mcp.title": "MCP para agentes de IA","mcp.newKey": "+ nueva clave de acceso","mcp.keyNamePh": "nombre de la clave (ej: Claude Desktop)","mcp.allAccounts": "todas las cuentas","mcp.create": "crear clave","mcp.delete": "borrar","mcp.url": "URL","mcp.token": "token","mcp.newToken": "nuevo token","mcp.pasteReady": "configuración lista para pegar","mcp.copyJson": "copiar JSON","mcp.noKeys": "aún no hay claves — crea una abajo.","mcp.scopeOne": "1 cuenta","mcp.scopeMany": "{n} cuentas","mcp.scopeAll": "todas las cuentas","mcp.pickAccounts": "elige al menos una cuenta","mcp.created": "clave creada","mcp.rotated": "token nuevo generado","mcp.deleted": "clave borrada","mcp.confirmRotate": "Un token nuevo invalida el actual: lo ya configurado deja de funcionar. ¿Continuar?","mcp.confirmDelete": "¿Borrar esta clave? Su endpoint deja de responder.","mcp.urlCopied": "URL copiada","mcp.tokenCopied": "token copiado","mcp.jsonCopied": "JSON copiado","mcp.selOne": "{n} cuenta(s) seleccionada(s)","mcp.selNone": "elige las cuentas","pii.title": "Datos sensibles","pii.subtitle": "Escaneo local del archivo: CPF/CNPJ, e-mail, teléfono, tarjeta, código postal, tokens y contraseñas.","pii.filterPh": "filtrar por valor (ej: 123456, @gmail, 99999)","pii.modeTitle": "Alternar entre agrupado por valor y lista por mensaje","pii.grouped": "agrupado","pii.flat": "por mensaje","pii.hideOnExport": "Ocultar al exportar","pii.exportConv": "conversación abierta (.md)","pii.exportZip": "archivo (.zip)","pii.all": "todos","pii.none": "nada en este filtro","pii.found": "{n} hallazgos en {m} conversaciones de esta cuenta. Clic para abrir el fragmento.","pii.noFindings": "No se encontraron datos sensibles en esta cuenta.","pii.values": "{n} valores","pii.value": "{n} valor distinto","pii.showing": "mostrando {a} de {b}","pii.occurrences": "{n} ocurrencias","pii.conversationsN": "{n} conversaciones","pii.lastSeen": "visto por última vez el {d}","pii.loading": "cargando…","add.title": "Añadir cuenta","add.help": "Abre ChatGPT con la cuenta que quieres archivar, entra en <b>chatgpt.com/api/auth/session</b> y pega abajo el valor de <b>accessToken</b> (solo eso — el resto del JSON se ignora).","add.labelPh": "alias (opcional) — ej: trabajo","add.submit": "añadir","login.prompt": "Introduce la contraseña para abrir","login.enter": "entrar","login.expired": "Sesión cerrada — escribe la contraseña.","login.wrong": "contraseña incorrecta","notice.expires": "El token de la cuenta caduca en <b>{t}</b>. Después de eso la sincronización se detiene sola — la lectura sigue funcionando.","notice.renew": "renovar token","notice.syncOff": "<b>Sincronización desactivada</b> — {reason}. Las conversaciones guardadas siguen legibles y buscables; no se descargará nada nuevo hasta renovar el token.","notice.localOnly": "solo índice local","time.now": "ahora","time.minutes": "{n} min","time.hours": "{n} h","time.days": "{n} d","time.soon": "instantes","time.hoursLong": "{n} horas","time.minutesLong": "{n} minutos","time.daysLong": "{n} días","toast.copied": "{what} copiado al portapapeles","toast.copyFailed": "no se pudo copiar","toast.connectFailed": "fallo de conexión","toast.saved": "guardado","toast.downloadFailed": "falló la descarga","projects.title": "Proyectos","projects.none": "Sin proyectos.","projects.files": "Archivos","projects.conversations": "Conversaciones","projects.empty": "Ninguna conversación de este proyecto está en el archivo local."}};
+
+Object.assign(I18N.en, {"login.need": "type the password", "login.idle": "Session expired — type the password again.", "login.idle5": "5 minutes idle — type the password again.", "common.untitled": "(untitled)", "common.failed": "failed", "common.retry": "didn't work — try again", "att.unavailable": "OpenAI no longer serves this file", "att.loadFail": "failed to load", "list.notDownloaded": "not downloaded", "list.localFailed": "local index (online failed)", "list.project": "{n} project", "list.projects": "{n} projects", "list.file": "{n} file", "list.files": "{n} files", "list.inArchive": "{n} conversations in the archive", "list.interactions": "{n} interactions", "projects.notFound": "project not found", "vers.edited": "edited message", "vers.regenerated": "regenerated answer", "pii.markTitle": "sensitive data", "pii.markTitleKind": "sensitive data: {k}", "pii.sensitiveCount": "{n} sensitive items", "pii.typeCpf": "CPF", "pii.typeCnpj": "CNPJ", "pii.typeEmail": "e-mail", "pii.typePhone": "phone", "pii.typeCard": "card", "pii.typeCep": "postal code", "pii.typeJwt": "JWT token", "pii.typeKey": "API key", "pii.typePassword": "password", "pii.noHide": "nothing to hide", "pii.exportConvTitle": "Export the open conversation, hiding the checked kinds", "pii.exportConvDisabled": "open a conversation to export just it", "pii.openFirst": "open a conversation first", "pii.downloading": "downloading conversation…", "pii.conversation": "conversation", "pii.exporting": "exporting…", "pii.exported": "export ready", "mcp.scopeAllBadge": "ALL ACCOUNTS", "toast.keyCreated": "key created", "toast.tokenRotated": "new token generated", "toast.keyDeleted": "key deleted", "toast.accountAdded": "account added — waiting for the first sync", "toast.downloading": "downloading…", "toast.noAccount": "no account selected", "toast.noUrl": "no URL yet", "toast.noToken": "no token yet", "toast.noConfig": "no configuration yet", "toast.syncDone": "in sync", "toast.syncing": "syncing {a}/{b}"});
+Object.assign(I18N.pt, {"login.need": "digite a senha", "login.idle": "Sessão expirada — digite a senha.", "login.idle5": "5 minutos sem atividade — digite a senha.", "common.untitled": "(sem título)", "common.failed": "falhou", "common.retry": "não deu — tente de novo", "att.unavailable": "a OpenAI não serve mais este arquivo", "att.loadFail": "falha ao carregar", "list.notDownloaded": "não baixada", "list.localFailed": "índice local (online falhou)", "list.project": "{n} projeto", "list.projects": "{n} projetos", "list.file": "{n} arquivo", "list.files": "{n} arquivos", "list.inArchive": "{n} conversas no arquivo", "list.interactions": "{n} interações", "projects.notFound": "projeto não encontrado", "vers.edited": "mensagem editada", "vers.regenerated": "resposta regenerada", "pii.markTitle": "dado sensível", "pii.markTitleKind": "dado sensível: {k}", "pii.sensitiveCount": "{n} dados sensíveis", "pii.typeCpf": "CPF", "pii.typeCnpj": "CNPJ", "pii.typeEmail": "e-mail", "pii.typePhone": "telefone", "pii.typeCard": "cartão", "pii.typeCep": "CEP", "pii.typeJwt": "token JWT", "pii.typeKey": "chave de API", "pii.typePassword": "senha", "pii.noHide": "nada a ocultar", "pii.exportConvTitle": "Exportar a conversa aberta, ocultando os tipos marcados", "pii.exportConvDisabled": "abra uma conversa para exportar só ela", "pii.openFirst": "abra uma conversa primeiro", "pii.downloading": "baixando conversa…", "pii.conversation": "conversa", "pii.exporting": "exportando…", "pii.exported": "exportação pronta", "mcp.scopeAllBadge": "TODAS AS CONTAS", "toast.keyCreated": "chave criada", "toast.tokenRotated": "token novo gerado", "toast.keyDeleted": "chave apagada", "toast.accountAdded": "conta adicionada — aguardando a primeira sincronização", "toast.downloading": "baixando…", "toast.noAccount": "nenhuma conta selecionada", "toast.noUrl": "sem URL ainda", "toast.noToken": "sem token ainda", "toast.noConfig": "sem configuração ainda", "toast.syncDone": "em dia", "toast.syncing": "sincronizando {a}/{b}"});
+Object.assign(I18N.es, {"login.need": "escribe la contraseña", "login.idle": "Sesión expirada — escribe la contraseña.", "login.idle5": "5 minutos inactivo — escribe la contraseña.", "common.untitled": "(sin título)", "common.failed": "falló", "common.retry": "no funcionó — inténtalo de nuevo", "att.unavailable": "OpenAI ya no sirve este archivo", "att.loadFail": "no se pudo cargar", "list.notDownloaded": "no descargada", "list.localFailed": "índice local (falló online)", "list.project": "{n} proyecto", "list.projects": "{n} proyectos", "list.file": "{n} archivo", "list.files": "{n} archivos", "list.inArchive": "{n} conversaciones en el archivo", "list.interactions": "{n} interacciones", "projects.notFound": "proyecto no encontrado", "vers.edited": "mensaje editado", "vers.regenerated": "respuesta regenerada", "pii.markTitle": "dato sensible", "pii.markTitleKind": "dato sensible: {k}", "pii.sensitiveCount": "{n} datos sensibles", "pii.typeCpf": "CPF", "pii.typeCnpj": "CNPJ", "pii.typeEmail": "correo", "pii.typePhone": "teléfono", "pii.typeCard": "tarjeta", "pii.typeCep": "código postal", "pii.typeJwt": "token JWT", "pii.typeKey": "clave de API", "pii.typePassword": "contraseña", "pii.noHide": "nada que ocultar", "pii.exportConvTitle": "Exportar la conversación abierta, ocultando los tipos marcados", "pii.exportConvDisabled": "abre una conversación para exportarla sola", "pii.openFirst": "abre una conversación primero", "pii.downloading": "descargando conversación…", "pii.conversation": "conversación", "pii.exporting": "exportando…", "pii.exported": "exportación lista", "mcp.scopeAllBadge": "TODAS LAS CUENTAS", "toast.keyCreated": "clave creada", "toast.tokenRotated": "token nuevo generado", "toast.keyDeleted": "clave borrada", "toast.accountAdded": "cuenta añadida — esperando la primera sincronización", "toast.downloading": "descargando…", "toast.noAccount": "ninguna cuenta seleccionada", "toast.noUrl": "sin URL todavía", "toast.noToken": "sin token todavía", "toast.noConfig": "sin configuración todavía", "toast.syncDone": "al día", "toast.syncing": "sincronizando {a}/{b}"});
+
+Object.assign(I18N.en, {"vers.prev":"previous version","vers.next":"next version","vers.label":"version {a} of {b}"});
+Object.assign(I18N.pt, {"vers.prev":"versão anterior","vers.next":"próxima versão","vers.label":"versão {a} de {b}"});
+Object.assign(I18N.es, {"vers.prev":"versión anterior","vers.next":"versión siguiente","vers.label":"versión {a} de {b}"});
+
+Object.assign(I18N.en, {"stats.line":"{c} conversations · {m} messages · {a} → {b}"});
+Object.assign(I18N.pt, {"stats.line":"{c} conversas · {m} mensagens · {a} → {b}"});
+Object.assign(I18N.es, {"stats.line":"{c} conversaciones · {m} mensajes · {a} → {b}"});
+
+Object.assign(I18N.en, {"time.dayOne":"1 day","time.hourOne":"1 hour","time.minuteOne":"1 minute"});
+Object.assign(I18N.pt, {"time.dayOne":"1 dia","time.hourOne":"1 hora","time.minuteOne":"1 minuto"});
+Object.assign(I18N.es, {"time.dayOne":"1 día","time.hourOne":"1 hora","time.minuteOne":"1 minuto"});
+const LANGS = [["en","EN"],["pt","PT"],["es","ES"]];
+let LANG = (localStorage.getItem("ce_lang") || (navigator.language || "en").slice(0,2)).toLowerCase();
+if(!I18N[LANG]) LANG = "en";
+function t(key, vars){
+  const d = I18N[LANG] || I18N.en;
+  let s = d[key] !== undefined ? d[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+  if(vars) s = String(s).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ""));
+  return s;
+}
+function aplicarIdioma(){
+  document.documentElement.lang = LANG === "pt" ? "pt-BR" : (LANG === "es" ? "es" : "en");
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.dataset.i18nTitle); });
+}
+function montarSeletorIdioma(){
+  const sel = document.getElementById("lang");
+  if(!sel) return;
+  sel.innerHTML = LANGS.map(([code, rot]) =>
+    '<option value="' + code + '"' + (code === LANG ? " selected" : "") + '>' + rot + "</option>").join("");
+  sel.onchange = () => { localStorage.setItem("ce_lang", sel.value); location.reload(); };
+}
+
 /* ---------- autenticação (por aba) ---------- */
 const AUTH_KEY = 'cgpt_auth';
 const authToken = () => { try { return sessionStorage.getItem(AUTH_KEY) || ''; } catch(e){ return ''; } };
@@ -988,7 +1034,7 @@ window.fetch = (u, o = {}) => {
   const opt = Object.assign({}, o);
   opt.headers = Object.assign({}, o.headers || {}, t ? {'X-Auth-Token': t} : {});
   return _rawFetch(u, opt).then(r => {
-    if(r.status === 401 && !String(u).includes('/api/login')) lockApp('Sessão expirada — digite a senha.');
+    if(r.status === 401 && !String(u).includes('/api/login')) lockApp(t('login.idle'));
     return r;
   });
 };
@@ -1004,7 +1050,7 @@ function hideLogin(){ const el = $('#login'); if(el) el.classList.remove('show')
 
 async function doLogin(){
   const pw = $('#loginpw').value;
-  if(!pw){ $('#loginerr').textContent = 'digite a senha'; return; }
+  if(!pw){ $('#loginerr').textContent = t('login.need'); return; }
   $('#loginbtn').disabled = true;
   $('#loginerr').textContent = '';
   try{
@@ -1021,7 +1067,7 @@ async function doLogin(){
       noteActivity();
       startApp();
     } else {
-      $('#loginerr').textContent = d.error || 'senha incorreta';
+      $('#loginerr').textContent = d.error || t('login.wrong');
       $('#loginpw').select();
     }
   }catch(e){
@@ -1047,12 +1093,12 @@ function lockApp(msg){
   if(rt) rt.style.display = 'none';
   const l = document.getElementById('list');
   if(l) l.innerHTML = '';
-  showLogin(msg || 'Sessão expirada por inatividade — digite a senha.');
+  showLogin(msg || t('login.idle'));
 }
 
 function scheduleIdle(){
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => lockApp('5 minutos sem atividade — digite a senha.'), IDLE_MS);
+  idleTimer = setTimeout(() => lockApp(t('login.idle5')), IDLE_MS);
 }
 
 function noteActivity(){
@@ -1240,7 +1286,7 @@ function attHtml(f){
     return '<a class="attfile" href="#" data-save="' + f.file_id + '">📄 ' + nome + '</a>';
   }
   if(f.gone){
-    return '<div class="att pend" style="opacity:.55;cursor:default" title="a OpenAI não serve mais este arquivo">' +
+    return '<div class="att pend" style="opacity:.55;cursor:default" title="' + esc(t('att.unavailable')) + '">' +
       '<span class="ic">📎</span><span>anexo indisponível</span>' +
       '<span style="font-size:10px;opacity:.6">' + nome.slice(0, 26) + '</span></div>';
   }
@@ -1261,7 +1307,7 @@ async function hidratar(img){
     img.dataset.blob = url;
   }catch(e){
     img.replaceWith(Object.assign(document.createElement('div'),
-      {className: 'att pend', textContent: 'falha ao carregar'}));
+      {className: 'att pend', textContent: t('att.loadFail')}));
   }
 }
 
@@ -1282,7 +1328,7 @@ async function baixarAnexo(fid, el){
       const img = novo.querySelector('img[data-fid]');
       if(img) hidratar(img);
     } else {
-      el.textContent = 'não deu — tente de novo';
+      el.textContent = t('common.retry');
       setTimeout(() => { el.textContent = 'baixar anexo'; }, 2500);
     }
   }catch(e){ el.textContent = 'falha de rede'; }
@@ -1442,10 +1488,10 @@ function telaBoasVindas(){
 
   const cartao = it => {
     const meta = [fmt(it.update || it.create),
-                  (it.n_user || 0) + ((it.n_user || 0) === 1 ? ' pergunta' : ' perguntas')]
+                  t((it.n_user || 0) === 1 ? 'list.question' : 'list.questions', {n: it.n_user || 0})]
                  .filter(Boolean).join(' · ');
     return '<div class="wrec" data-id="' + esc(it.id) + '">' +
-             '<div class="wt">' + esc(it.title || '(sem título)') + '</div>' +
+             '<div class="wt">' + esc(it.title || t('common.untitled')) + '</div>' +
              '<div class="wd">' + esc(meta) + '</div>' +
            '</div>';
   };
@@ -1455,26 +1501,26 @@ function telaBoasVindas(){
       '<div class="wtop">' +
         '<div class="mark"></div>' +
         '<div class="wlead">' +
-          '<h2>Busque no seu arquivo</h2>' +
-          '<p>' + total + ' conversas no seu Mac — pesquisa local, nada sai daqui.</p>' +
+          '<h2>' + esc(t('welcome.title')) + '</h2>' +
+          '<p>' + esc(t('welcome.sub', {n: total})) + '</p>' +
         '</div>' +
       '</div>' +
       '<div class="wsearch">' +
         '<span class="ic">⌕</span>' +
-        '<input id="wq" placeholder="Buscar em todas as mensagens…" ' +
+        '<input id="wq" placeholder="' + esc(t('welcome.searchPh')) + '" ' +
           'autocomplete="off" spellcheck="false">' +
         '<span class="kbd">/</span>' +
       '</div>' +
       (recentes.length
-        ? '<div class="wsec"><span>Recentes</span>' +
-            '<button class="wlink" data-go="recent">ordenar por data</button></div>' +
+        ? '<div class="wsec"><span>' + esc(t('welcome.recent')) + '</span>' +
+            '<button class="wlink" data-go="recent">' + esc(t('welcome.sortByDate')) + '</button></div>' +
           '<div class="wrecs">' + recentes.map(cartao).join('') + '</div>'
         : '') +
-      '<div class="wsec"><span>Explorar</span></div>' +
+      '<div class="wsec"><span>' + esc(t('welcome.explore')) + '</span></div>' +
       '<div class="wfooter">' +
-        '<button class="wchip" data-go="pii">◆ dados sensíveis</button>' +
-        '<button class="wchip" data-go="projects">◫ projetos</button>' +
-        '<button class="wchip" data-go="export">↧ exportar acervo</button>' +
+        '<button class="wchip" data-go="pii">' + esc(t('welcome.chipPii')) + '</button>' +
+        '<button class="wchip" data-go="projects">' + esc(t('welcome.chipProjects')) + '</button>' +
+        '<button class="wchip" data-go="export">' + esc(t('welcome.chipExport')) + '</button>' +
       '</div>' +
     '</div>';
 
@@ -1523,12 +1569,18 @@ function ligarAcoesMensagens(){
         const antes = b.textContent;
         b.textContent = 'copiado';
         setTimeout(() => { b.textContent = antes; }, 1500);
-      }catch(_){ toast('não deu para copiar'); }
+      }catch(_){ toast(t('toast.copyFailed')); }
     };
   });
 }
 
 /* ---------- agrupar a lista por período ---------- */
+function escopoRotulo(chave){
+  const contas = chave.accounts || ['*'];
+  if(contas[0] === '*') return t('mcp.scopeAll');
+  return contas.length === 1 ? t('mcp.scopeOne') : t('mcp.scopeMany', {n: contas.length});
+}
+
 function baldeData(iso){
   const s = String(iso || '');
   const d = /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : dateOnly(s);
@@ -1536,11 +1588,11 @@ function baldeData(iso){
   const hoje = new Date(); hoje.setHours(0,0,0,0);
   const dia = new Date(d + 'T00:00:00');
   const dif = Math.round((hoje - dia) / 86400000);
-  if(dif <= 0) return 'Hoje';
-  if(dif === 1) return 'Ontem';
-  if(dif <= 7) return 'Últimos 7 dias';
-  if(dif <= 30) return 'Últimos 30 dias';
-  return 'Mais antigas';
+  if(dif <= 0) return t('group.today');
+  if(dif === 1) return t('group.yesterday');
+  if(dif <= 7) return t('group.week');
+  if(dif <= 30) return t('group.month');
+  return t('group.older');
 }
 
 async function loadList(reset){
@@ -1550,7 +1602,7 @@ async function loadList(reset){
   p.set('account', currentAccount());
   const d = await (await fetch('/api/list?' + p)).json();
   if(seq !== reqSeq) return;
-  let items = d.items, total = d.total, fonte = state.q ? 'índice local' : '';
+  let items = d.items, total = d.total, fonte = state.q ? t('list.localIndex') : '';
 
   if(state.online && state.q.trim()){
     try{
@@ -1562,17 +1614,17 @@ async function loadList(reset){
                         .map(i => Object.assign({}, i, {remote:true, hits:0}));
         items = items.concat(extra);
         total = items.length;
-        fonte = 'local + conta inteira';
+        fonte = t('list.localPlus');
       }
-    }catch(e){ fonte = 'índice local (online falhou)'; }
+    }catch(e){ fonte = t('list.localFailed'); }
   }
 
   state.total = total;
   state.items = state.items.concat(items);
   state.terms = state.q.trim().split(/\s+/).filter(w=>w.length>1);
   renderList(items, reset);
-  $('#count').textContent = total.toLocaleString('pt-BR') +
-    (total === 1 ? ' conversa' : ' conversas');
+  $('#count').textContent = t(total === 1 ? 'list.conversation' : 'list.conversations',
+                              {n: total.toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR')});
   $('#hint').textContent = fonte;
   listEl.classList.toggle('searching', !!state.q.trim());
 }
@@ -1596,9 +1648,9 @@ function renderList(newItems, reset){
     d.className = 'item'; d.dataset.id = it.id;
     if(it.id === state.active) d.classList.add('active');
     const snip = (it.snippet||'').replace(/\u0001/g,'\u0001').replace(/\u0002/g,'\u0002');
-    d.innerHTML = '<div class="t">' + esc(it.title||'(sem título)') + '</div>' +
+    d.innerHTML = '<div class="t">' + esc(it.title||t('common.untitled')) + '</div>' +
       '<div class="m"><span>' + fmt(state.sort === 'oldest' ? (it.create || it.update) : it.update) + '</span>' +
-      (it.remote ? '<span class="tag">não baixada</span>' : '<span>' + (it.n_user||0) + ((it.n_user||0)===1?' pergunta':' perguntas') + '</span>') +
+      (it.remote ? '<span class="tag">' + esc(t('list.notDownloaded')) + '</span>' : '<span>' + t((it.n_user||0)===1?'list.question':'list.questions',{n: it.n_user||0}) + '</span>') +
       (it.hits ? '<span>· ' + it.hits + (it.hits === 1 ? ' trecho' : ' trechos') + '</span>' : '') + '</div>' +
       (snip ? '<div class="s">' + esc(stripWidgets(snip)).replace(/\u0001/g,'<span class="h">').replace(/\u0002/g,'</span>') + '</div>' : '');
     d.onclick = () => it.remote ? openRemote(it) : openConv(it.id);
@@ -1606,7 +1658,7 @@ function renderList(newItems, reset){
   }
   if(state.items.length < state.total){
     const b = document.createElement('button');
-    b.className = 'more'; b.textContent = 'carregar mais (' + state.items.length + '/' + state.total + ')';
+    b.className = 'more'; b.textContent = t('list.loadMore', {a: state.items.length, b: state.total});
     b.onclick = () => { state.offset += 60; loadList(false); };
     listEl.appendChild(b);
   }
@@ -1626,10 +1678,10 @@ async function loadProjects(force){
 
 function renderProjects(items){
   listEl.innerHTML = '';
-  $('#count').textContent = items.length + (items.length === 1 ? ' projeto' : ' projetos');
+  $('#count').textContent = t(items.length === 1 ? 'list.project' : 'list.projects', {n: items.length});
   $('#hint').textContent = 'clique para abrir';
   if(!items.length){
-    listEl.innerHTML = '<div class="empty" style="margin-top:40px">Nenhum projeto.</div>';
+    listEl.innerHTML = '<div class="empty" style="margin-top:40px">' + esc(t('projects.none')) + '</div>';
     return;
   }
   for(const p of items){
@@ -1639,7 +1691,7 @@ function renderProjects(items){
       '<div class="pn">' + esc(p.name) + (p.orphan ? ' <span class="tag">órfão</span>' : '') + '</div>' +
       '<div class="pm"><span>' + fmtD(p.created) + '</span>' +
       '<span>' + p.interactions + (p.interactions === 1 ? ' interação' : ' interações') + '</span>' +
-      (p.files.length ? '<span>' + p.files.length + (p.files.length === 1 ? ' arquivo' : ' arquivos') + '</span>' : '') +
+      (p.files.length ? '<span>' + t(p.files.length === 1 ? 'list.file' : 'list.files', {n: p.files.length}) + '</span>' : '') +
       (p.local ? '<span>' + p.local + (p.local === 1 ? ' baixada' : ' baixadas') + '</span>' : '') + '</div>';
     d.onclick = () => openProject(p.id);
     listEl.appendChild(d);
@@ -1657,7 +1709,7 @@ async function openProject(id, push){
   const items = await loadProjects();
   renderProjects(items);
   const p = items.find(x => x.id === id);
-  if(!p){ toast('projeto não encontrado'); return; }
+  if(!p){ toast(t('projects.notFound')); return; }
 
   $('#rtop').style.display = 'none';
   document.title = p.name + ' · Projeto';
@@ -1668,16 +1720,16 @@ async function openProject(id, push){
   threadEl.innerHTML =
     '<div class="phead"><h2>' + esc(p.name) + '</h2>' +
     '<div class="pmeta">criado ' + fmtD(p.created) + ' · atualizado ' + fmtD(p.updated) +
-    ' · ' + p.interactions + ' interações · ' + rows.length + ' conversas no arquivo' +
-    ' · ' + files.length + ' arquivos</div></div>' +
+    ' · ' + t('list.interactions', {n: p.interactions}) + ' · ' + t('list.inArchive', {n: rows.length}) +
+    ' · ' + t('list.files', {n: files.length}) + '</div></div>' +
     '<div class="pbody">' +
       '<div class="sect">Conversas (' + rows.length + ')</div>' +
       (rows.length ? rows.map(c => '<div class="crow" data-cid="' + c.id + '">' +
-          '<div class="ct">' + esc(c.title || '(sem título)') + '</div>' +
-          '<div class="cm">' + fmt(c.update) + ' · ' + (c.n_user || 0) + ((c.n_user || 0) === 1 ? ' pergunta' : ' perguntas') +
-          ' · ' + (c.n_msg || 0) + ' mensagens</div></div>').join('')
-        : '<div style="color:var(--dim);font-size:12.5px">Nenhuma conversa deste projeto está no arquivo local.</div>') +
-      (files.length ? '<div class="sect" style="margin-top:22px">Arquivos (' + files.length + ')</div><div class="flist">' +
+          '<div class="ct">' + esc(c.title || t('common.untitled')) + '</div>' +
+          '<div class="cm">' + fmt(c.update) + ' · ' + t((c.n_user || 0) === 1 ? 'list.question' : 'list.questions', {n: c.n_user || 0}) +
+          ' · ' + t('reader.messages', {n: c.n_msg || 0}) + '</div></div>').join('')
+        : '<div style="color:var(--dim);font-size:12.5px">' + esc(t('projects.empty')) + '</div>') +
+      (files.length ? '<div class="sect" style="margin-top:22px">' + esc(t('projects.files')) + ' (' + files.length + ')</div><div class="flist">' +
         files.map(f => '<div class="frow"><span>' + esc(unesc(f.name || '(sem nome)')) + '</span>' +
           (f.size ? '<span class="fs">' + (f.size / 1048576).toFixed(1) + ' MB</span>' : '') + '</div>').join('') +
         '</div>' : '') +
@@ -1694,11 +1746,11 @@ function versCtl(idx, branches, role){
   state.versions = state.versions || {};
   if(info.orig === undefined) info.orig = info.active;
   state.versions[idx] = info;
-  const tipo = (role === 'user') ? 'mensagem editada' : 'resposta regenerada';
+  const tipo = t((role === 'user') ? 'vers.edited' : 'vers.regenerated');
   return '<div class="vers" data-idx="' + idx + '">' +
-    '<button class="vprev" title="versão anterior">‹</button>' +
+    '<button class="vprev" title="' + esc(t('vers.prev')) + '">‹</button>' +
     '<span class="vtxt">versão ' + (info.active + 1) + ' de ' + info.n + '</span>' +
-    '<button class="vnext" title="próxima versão">›</button>' +
+    '<button class="vnext" title="' + esc(t('vers.next')) + '">›</button>' +
     '<span class="vhint">' + tipo + '</span></div>';
 }
 
@@ -1720,7 +1772,7 @@ function trocarVersao(el, dir){
   msg.querySelector('.body').innerHTML = msgBody({role: papel, text: v.text || '', x: {}});
   const hh = msg.querySelector('.hh');
   if(hh && v.ts) hh.textContent = fmtTime(v.ts);
-  el.querySelector('.vtxt').textContent = 'versão ' + (info.active + 1) + ' de ' + info.n;
+  el.querySelector('.vtxt').textContent = t('vers.label', {a: info.active + 1, b: info.n});
   msg.classList.toggle('alt', info.active !== info.orig);
   marcarNoNo(msg);
 }
@@ -1753,7 +1805,7 @@ async function marcarNoNo(msg){
           if(m.index > last) frag.appendChild(document.createTextNode(t.slice(last, m.index)));
           const mk = document.createElement('mark');
           const k = tipo.get(m[1]) || 'outro';
-          mk.className = 'pii k-' + k; mk.textContent = m[1]; mk.title = 'dado sensível';
+          mk.className = 'pii k-' + k; mk.textContent = m[1]; mk.title = t('pii.markTitle');
           frag.appendChild(mk); last = m.index + m[1].length;
         }
         if(last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
@@ -1776,13 +1828,13 @@ async function openConv(id, push){
   }
   const c = d.conversation;
   $('#rtop').style.display = 'flex';
-  $('#rtitle').textContent = c.title || '(sem título)';
+  $('#rtitle').textContent = c.title || t('common.untitled');
   $('#rmeta').textContent = fmtLong(c.create_time) + ' → ' + fmtLong(c.update_time) +
-    '  ·  ' + c.n_msg + ' mensagens  ·  ' + (c.model || 'modelo desconhecido');
+    '  ·  ' + t('reader.messages', {n: c.n_msg}) + '  ·  ' + (c.model || t('common.untitled'));
   $('#rlink').href = 'https://chatgpt.com/c/' + id;
   const shown = d.messages.filter(m => state.showTools || (m.role !== 'tool' && m.role !== 'system'));
   if(shown.length !== d.messages.length){
-    $('#rmeta').textContent += '  ·  ' + (d.messages.length - shown.length) + ' ocultas';
+    $('#rmeta').textContent += '  ·  ' + t('reader.hidden', {n: d.messages.length - shown.length});
   }
   state.curConv = c; state.allMsgs = d.messages;
   state.conv = {messages: d.messages};
@@ -1808,9 +1860,9 @@ async function openConv(id, push){
       versCtl(m.idx, d.branches, m.role) +
       '<div class="body">' + msgBody(m) + '</div>' +
       '<div class="macts"><button class="mact" data-copiar="' + (m.id || '') + '"' +
-        ' title="Copiar esta mensagem">⧉ copiar</button>' +
+        ' title="' + esc(t('reader.copy')) + '">⧉ ' + esc(t('reader.copy')) + '</button>' +
         (m.role === 'assistant' ? '<button class="mact" data-copiar-md="' + (m.id || '') + '"' +
-          ' title="Copiar como citação">” citar</button>' : '') +
+          ' title="' + esc(t('reader.quote')) + '">” ' + esc(t('reader.quote')) + '</button>' : '') +
       '</div></div>');
   }
   threadEl.innerHTML = parts.join('');
@@ -1861,7 +1913,7 @@ function realcarSensiveis(vals){
       const k = tipo.get(m[1]) || 'outro';
       mk.className = 'pii k-' + k;
       mk.textContent = m[1];
-      mk.title = 'dado sensível: ' + (PII_ROT[k] || k);
+      mk.title = t('pii.markTitleKind', {k: (PII_ROT[k] || k)});
       frag.appendChild(mk);
       last = m.index + m[1].length;
       n++;
@@ -1877,7 +1929,7 @@ function ligarCopiarCodigo(){
     if(pre.querySelector('.precopy')) return;
     const b = document.createElement('button');
     b.className = 'precopy';
-    b.textContent = 'copiar';
+    b.textContent = t('reader.copy');
     b.onclick = async e => {
       e.preventDefault(); e.stopPropagation();
       const texto = Array.from(pre.childNodes)
@@ -1885,8 +1937,8 @@ function ligarCopiarCodigo(){
         .map(n => n.textContent).join('');
       try{
         await navigator.clipboard.writeText(texto.trim());
-        b.textContent = 'copiado'; setTimeout(() => { b.textContent = 'copiar'; }, 1600);
-      }catch(_){ b.textContent = 'falhou'; setTimeout(() => { b.textContent = 'copiar'; }, 1600); }
+        b.textContent = t('reader.copied'); setTimeout(() => { b.textContent = t('reader.copy'); }, 1600);
+      }catch(_){ b.textContent = t('common.failed'); setTimeout(() => { b.textContent = t('reader.copy'); }, 1600); }
     };
     pre.appendChild(b);
   });
@@ -1898,7 +1950,7 @@ async function marcarSensiveis(id){
     const d = await (await fetch('/api/pii/conv?id=' + encodeURIComponent(id))).json();
     state.piiVals = d.items || [];
     const n = realcarSensiveis(d.items || []);
-    if(n) $('#rmeta').textContent += '  ·  ' + n + ' dados sensíveis';
+    if(n) $('#rmeta').textContent += '  ·  ' + t('pii.sensitiveCount', {n: n});
   }catch(e){}
 }
 
@@ -1907,9 +1959,9 @@ async function abrirPii(){
   const s = await (await fetch(accUrl('/api/pii/summary'))).json();
   piiState.kinds = s.kinds || [];
   $('#piisub').textContent = s.total
-    ? s.total + ' achados em ' + s.conversas + ' conversas desta conta. Clique para abrir o trecho.'
-    : 'Nenhum dado sensível encontrado nesta conta.';
-  const chips = [{kind:'', rotulo:'todos', n:s.total}].concat(piiState.kinds);
+    ? t('pii.found', {n: s.total, m: s.conversas})
+    : t('pii.noFindings');
+  const chips = [{kind:'', rotulo:t('pii.all'), n:s.total}].concat(piiState.kinds);
   $('#piichips').innerHTML = chips.map(k =>
     '<span class="pchip' + ((piiState.kind === k.kind) ? ' on' : '') + '" data-k="' + k.kind + '">' +
     esc(k.rotulo) + ' <b>' + k.n + '</b></span>').join('');
@@ -1920,17 +1972,17 @@ async function abrirPii(){
   $('#piihide').innerHTML = piiState.kinds.map(k =>
     '<label class="chk" style="flex:0 0 auto"><input type="checkbox" class="pihide" value="' +
     k.kind + '"> ' + esc(k.rotulo) + '</label>').join('') ||
-    '<span>nada a ocultar</span>';
+    '<span>' + esc(t('pii.noHide')) + '</span>';
   carregarPii();
 }
 
 async function carregarPii(){
   const cv = $('#piiconv');
   if(cv){ cv.disabled = !state.curConv; cv.title = state.curConv
-    ? 'Exportar a conversa aberta, ocultando os tipos marcados'
-    : 'abra uma conversa para exportar só ela'; }
+    ? t('pii.exportConvTitle')
+    : t('pii.exportConvDisabled'); }
   const botao = $('#piimodo');
-  if(botao) botao.textContent = piiState.modo === 'grupos' ? 'agrupado' : 'por mensagem';
+  if(botao) botao.textContent = piiState.modo === 'grupos' ? t('pii.grouped') : t('pii.flat');
   return piiState.modo === 'grupos' ? carregarPiiGrupos() : carregarPiiFlat();
 }
 
@@ -1950,11 +2002,11 @@ async function carregarPiiGrupos(){
       '<div class="pk">' + esc(it.rotulo) + '</div>' +
       '<div style="min-width:0"><div class="pv"><span class="pval">' + esc(it.value) + '</span>' +
       '<span class="pcount' + (n > 1 ? ' muitas' : '') + '">' +
-      (n === 1 ? '1 conversa' : n + ' conversas') + '</span></div>' +
+      t('pii.conversationsN', {n: n}) + '</span></div>' +
       '<div class="pc">' + it.n_hits + (it.n_hits === 1 ? ' ocorrência' : ' ocorrências') +
       (it.last ? ' · visto por último em ' + fmt(it.last.slice(0, 10)) : '') + '</div>' +
       '<div class="pconvs" hidden></div></div></div>';
-  }).join('') : '<div style="color:var(--dim);font-size:12px;padding:14px 4px">nada neste filtro</div>';
+  }).join('') : '<div style="color:var(--dim);font-size:12px;padding:14px 4px">' + esc(t('pii.none')) + '</div>';
   $('#piilist').querySelectorAll('.pgrupo').forEach(el => el.onclick = e => {
     if(e.target.closest('.pconv')) return;
     abrirGrupo(el, piiState.grupos[+el.dataset.i]);
@@ -1982,9 +2034,9 @@ async function abrirGrupo(el, it, silencioso){
   box.dataset.carregado = '1';
   box.innerHTML = convs.map(c =>
     '<div class="pconv" data-id="' + esc(c.id) + '" data-mid="' + esc(c.msg_id || '') + '">' +
-    '<b>' + esc(c.title || '(sem título)') + '</b>' +
+    '<b>' + esc(c.title || t('common.untitled')) + '</b>' +
     '<span>' + fmt(c.update || c.create) + (c.hits > 1 ? ' · ' + c.hits + '×' : '') + '</span></div>'
-  ).join('') || '<div style="color:var(--dim);font-size:11px">sem conversas</div>';
+  ).join('') || '<div style="color:var(--dim);font-size:11px">' + esc(t('pii.none')) + '</div>';
   box.querySelectorAll('.pconv').forEach(p => p.onclick = async ev => {
     ev.stopPropagation();
     $('#piimod').classList.remove('show');
@@ -2011,10 +2063,10 @@ async function carregarPiiFlat(){
     '<div class="pitem" data-i="' + i + '">' +
       '<div class="pk">' + esc(it.rotulo) + '</div>' +
       '<div style="min-width:0"><div class="pv">' + esc(it.value) + '</div>' +
-      '<div class="pc">' + esc(it.title || '(sem título)') + ' · ' + fmt(it.create) +
+      '<div class="pc">' + esc(it.title || t('common.untitled')) + ' · ' + fmt(it.create) +
       (it.role ? ' · ' + (it.role === 'user' ? 'você' : 'gpt') : '') + '</div>' +
       '<div class="pex">' + destacarNoTrecho(it.excerpt, it.value) + '</div></div></div>').join('')
-    : '<div style="color:var(--dim);font-size:12px;padding:14px 4px">nada neste filtro</div>';
+    : '<div style="color:var(--dim);font-size:12px;padding:14px 4px">' + esc(t('pii.none')) + '</div>';
   $('#piilist').querySelectorAll('.pitem').forEach(el => el.onclick = async () => {
     const it = piiState.items[+el.dataset.i];
     $('#piimod').classList.remove('show');
@@ -2042,7 +2094,7 @@ function piiOcultar(){
 async function exportarComRedacao(tipo){
   const kinds = piiOcultar();
   const info = $('#piiinfo');
-  if(tipo === 'conv' && !state.curConv) return toast('abra uma conversa primeiro');
+  if(tipo === 'conv' && !state.curConv) return toast(t('pii.openFirst'));
   info.textContent = 'gerando…';
   try{
     let url;
@@ -2060,7 +2112,7 @@ async function exportarComRedacao(tipo){
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = tipo === 'conv'
-      ? ((state.curConv.title || 'conversa').slice(0, 50) + '.md')
+      ? ((state.curConv.title || t('pii.conversation')).slice(0, 50) + '.md')
       : (currentAccount().slice(0, 8) + '-redigido.zip');
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -2072,12 +2124,12 @@ async function exportarComRedacao(tipo){
 }
 
 async function openRemote(it){
-  toast('baixando conversa…');
+  toast(t('pii.downloading'));
   try{
     const r = await (await fetch(accUrl('/api/fetch?id=' + encodeURIComponent(it.id)))).json();
     if(r.ok){ await loadList(true); openConv(it.id); toast('baixada e indexada'); }
     else toast('falhou: ' + (r.error || 'erro'));
-  }catch(e){ toast('falhou ao baixar'); }
+  }catch(e){ toast(t('toast.downloadFailed')); }
 }
 
 /* ---------- rota por conversa: #/c/<id> ---------- */
@@ -2167,18 +2219,23 @@ $('#accsel').addEventListener('change', async e => {
 // minutos quando falta menos de 1 hora.
 function prazoToken(a){
   if(!a) return '';
-  if(a.expired) return 'token expirado';
+  if(a.expired) return t('manage.expired');
   const h = a.hours_left, m = a.minutes_left, d = a.days_left;
+  let falta;
   if(h === null || h === undefined){
     if(d === null || d === undefined) return '';
-    return 'expira em ' + d + (d === 1 ? ' dia' : ' dias');
+    falta = t('time.daysLong', {n: d});
+  } else if(h >= 48){
+    falta = t('time.daysLong', {n: Math.floor(h / 24)});
+  } else if(h >= 24){
+    falta = t('time.dayOne');
+  } else if(h >= 1){
+    falta = t('time.hoursLong', {n: h});
+  } else {
+    const min = Math.max(m || 0, 0);
+    falta = min >= 1 ? t('time.minutesLong', {n: min}) : t('time.soon');
   }
-  if(h >= 48) return 'expira em ' + Math.floor(h / 24) + ' dias';
-  if(h >= 24) return 'expira em 1 dia';
-  if(h >= 1) return 'expira em ' + h + (h === 1 ? ' hora' : ' horas');
-  const min = Math.max(m || 0, 0);
-  if(min >= 1) return 'expira em ' + min + (min === 1 ? ' minuto' : ' minutos');
-  return 'expira em instantes';
+  return t('manage.expiresIn', {t: falta});
 }
 
 let mcpChaves = [], mcpVisiveis = new Set(), mcpContas = [];
@@ -2195,21 +2252,21 @@ function mcpLinha(chave){
       '<div class="mcpkeyhead">' +
         '<b>' + esc(chave.label || 'chave') + '</b>' +
         '<span class="mscope' + (chave.accounts[0] === '*' ? ' all' : '') + '">' +
-          esc(chave.scope_label) + '</span>' +
+          esc(escopoRotulo(chave)) + '</span>' +
         '<span class="grow"></span>' +
-        '<button class="mini" data-del="' + esc(chave.id) + '">apagar</button>' +
+        '<button class="mini" data-del="' + esc(chave.id) + '">' + esc(t('mcp.delete')) + '</button>' +
       '</div>' +
       '<div class="muted" style="font-size:11px;margin:-2px 0 4px">' + esc(escopo) + '</div>' +
-      '<div class="mcprow"><span class="mlab">URL</span><code>' + esc(chave.url) + '</code>' +
-        '<button class="mini" data-copy-url="' + esc(chave.id) + '">copiar</button></div>' +
-      '<div class="mcprow"><span class="mlab">token</span>' +
+      '<div class="mcprow"><span class="mlab">' + esc(t('mcp.url')) + '</span><code>' + esc(chave.url) + '</code>' +
+        '<button class="mini" data-copy-url="' + esc(chave.id) + '">' + esc(t('common.copy')) + '</button></div>' +
+      '<div class="mcprow"><span class="mlab">' + esc(t('mcp.token')) + '</span>' +
         '<code>' + esc(vis ? chave.token : mcpMascara(chave.token)) + '</code>' +
-        '<button class="mini" data-eye="' + esc(chave.id) + '">' + (vis ? 'esconder' : 'mostrar') + '</button>' +
-        '<button class="mini" data-copy-token="' + esc(chave.id) + '">copiar</button>' +
-        '<button class="mini" data-rotate="' + esc(chave.id) + '">novo token</button></div>' +
-      '<details class="mcpdet"><summary>configuração pronta para colar</summary>' +
+        '<button class="mini" data-eye="' + esc(chave.id) + '">' + esc(vis ? t('common.hide') : t('common.show')) + '</button>' +
+        '<button class="mini" data-copy-token="' + esc(chave.id) + '">' + esc(t('common.copy')) + '</button>' +
+        '<button class="mini" data-rotate="' + esc(chave.id) + '">' + esc(t('mcp.newToken')) + '</button></div>' +
+      '<details class="mcpdet"><summary>' + esc(t('mcp.pasteReady')) + '</summary>' +
         '<pre>' + esc(chave.snippet) + '</pre>' +
-        '<button class="mini" data-copy-snip="' + esc(chave.id) + '">copiar JSON</button></details>' +
+        '<button class="mini" data-copy-snip="' + esc(chave.id) + '">' + esc(t('mcp.copyJson')) + '</button></details>' +
     '</div>';
 }
 
@@ -2219,13 +2276,13 @@ function ligarMcpChaves(){
   const box = document.getElementById('mcplist');
   if(!box) return;
   box.querySelectorAll('[data-copy-url]').forEach(b => b.onclick = () => {
-    const c = mcpAchar(b.dataset.copyUrl); if(c) copiarTexto(c.url, 'URL copiada');
+    const c = mcpAchar(b.dataset.copyUrl); if(c) copiarTexto(c.url, t('mcp.urlCopied'));
   });
   box.querySelectorAll('[data-copy-token]').forEach(b => b.onclick = () => {
-    const c = mcpAchar(b.dataset.copyToken); if(c) copiarTexto(c.token, 'token copiado');
+    const c = mcpAchar(b.dataset.copyToken); if(c) copiarTexto(c.token, t('mcp.tokenCopied'));
   });
   box.querySelectorAll('[data-copy-snip]').forEach(b => b.onclick = () => {
-    const c = mcpAchar(b.dataset.copySnip); if(c) copiarTexto(c.snippet, 'JSON copiado');
+    const c = mcpAchar(b.dataset.copySnip); if(c) copiarTexto(c.snippet, t('mcp.jsonCopied'));
   });
   box.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => {
     const id = b.dataset.eye;
@@ -2233,12 +2290,12 @@ function ligarMcpChaves(){
     renderMcp();
   });
   box.querySelectorAll('[data-rotate]').forEach(b => b.onclick = async () => {
-    if(!confirm('Gerar um token novo invalida o atual: quem já está configurado para de funcionar. Continuar?')) return;
-    await mcpPost('/api/mcp/keys/rotate', {id: b.dataset.rotate}, 'token novo gerado');
+    if(!confirm(t('mcp.confirmRotate'))) return;
+    await mcpPost('/api/mcp/keys/rotate', {id: b.dataset.rotate}, t('mcp.rotated'));
   });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-    if(!confirm('Apagar esta chave? O endpoint deixa de responder.')) return;
-    await mcpPost('/api/mcp/keys/delete', {id: b.dataset.del}, 'chave apagada');
+    if(!confirm(t('mcp.confirmDelete'))) return;
+    await mcpPost('/api/mcp/keys/delete', {id: b.dataset.del}, t('mcp.deleted'));
   });
 }
 
@@ -2247,7 +2304,7 @@ function renderMcp(){
   if(!box) return;
   box.innerHTML = mcpChaves.length
     ? mcpChaves.map(mcpLinha).join('')
-    : '<div class="muted" style="font-size:12px;padding:6px 2px">nenhuma chave ainda — crie uma abaixo.</div>';
+    : '<div class="muted" style="font-size:12px;padding:6px 2px">' + esc(t('mcp.noKeys')) + '</div>';
   const accs = document.getElementById('mcpaccs');
   if(accs && !accs.dataset.pronto){
     accs.innerHTML = mcpContas.map(a =>
@@ -2259,8 +2316,8 @@ function renderMcp(){
     const sync = () => {
       const marcadas = Array.from(document.querySelectorAll('.mcpacc:checked')).length;
       accs.style.display = all && all.checked ? 'none' : 'flex';
-      if(info) info.textContent = all && all.checked ? 'acesso a todas as contas'
-        : (marcadas ? marcadas + ' conta(s) selecionada(s)' : 'escolha as contas');
+      if(info) info.textContent = all && all.checked ? t('mcp.allAccounts')
+        : (marcadas ? t('mcp.selOne', {n: marcadas}) : t('mcp.selNone'));
     };
     if(all) all.onchange = sync;
     document.querySelectorAll('.mcpacc').forEach(c => c.onchange = sync);
@@ -2276,8 +2333,8 @@ async function mcpPost(url, corpo, okMsg){
       body: JSON.stringify(corpo)});
     const d = await r.json();
     if(d.ok){ if(okMsg) toast(okMsg); await carregarMcp(); }
-    else toast(d.error || 'falhou');
-  }catch(_){ toast('falha ao conectar'); }
+    else toast(d.error || t('common.failed'));
+  }catch(_){ toast(t('toast.connectFailed')); }
 }
 
 async function carregarMcp(){
@@ -2302,8 +2359,8 @@ function mngOpen(quiet){
   $('#mngdays').className = (!a.expired && d != null && d <= 7) ? 'days-warn' : 'muted';
   const total = a.total || a.index_total;
   const done = a.done != null ? a.done : a.conversations_local;
-  $('#mngcount').textContent = (a.running ? 'sincronizando ' + done + '/' + total :
-      (done + ' conversas baixadas' + (total ? ' de ' + total : '')));
+  $('#mngcount').textContent = a.running ? t('toast.syncing', {a: done, b: total})
+      : t('manage.downloaded', {a: done, b: total || done});
   carregarMcp();
   if(quiet) return;
   $('#mnglabel').value = a.label || '';
@@ -2381,9 +2438,9 @@ $('#mngclose').addEventListener('click', () => $('#mngacc').classList.remove('sh
 $('#mcpcreate').addEventListener('click', async () => {
   const all = $('#mcpall').checked;
   const contas = Array.from(document.querySelectorAll('.mcpacc:checked')).map(c => c.value);
-  if(!all && !contas.length){ toast('escolha ao menos uma conta'); return; }
+  if(!all && !contas.length){ toast(t('mcp.pickAccounts')); return; }
   await mcpPost('/api/mcp/keys/create',
-    {label: $('#mcpnewlabel').value.trim(), all, accounts: contas}, 'chave criada');
+    {label: $('#mcpnewlabel').value.trim(), all, accounts: contas}, t('mcp.created'));
   $('#mcpnewlabel').value = '';
   $('#mcpall').checked = false;
   document.querySelectorAll('.mcpacc').forEach(c => { c.checked = false; });
@@ -2451,7 +2508,7 @@ $('#accsave').addEventListener('click', async () => {
       state.account = d.account.id;
       try { sessionStorage.setItem(ACC_KEY, state.account); } catch(_){}
       $('#accsel').value = state.account;
-      toast('conta adicionada — aguardando a primeira sincronização');
+      toast(t('toast.accountAdded'));
       await startApp();
     } else {
       $('#accerr').textContent = d.error || 'falhou';
@@ -2493,7 +2550,7 @@ function toast(msg){
 
 function convHeader(){
   const c = state.curConv || {};
-  return (c.title || '(sem título)') + '\n' + fmt(c.create_time) + ' → ' + fmt(c.update_time) +
+  return (c.title || t('common.untitled')) + '\n' + fmt(c.create_time) + ' → ' + fmt(c.update_time) +
          '  ·  ' + (c.n_msg || 0) + ' mensagens';
 }
 
@@ -2597,7 +2654,7 @@ function renderAccStat(){
   el.className = 'ok';
   bar.parentElement.style.display = 'none';
   if(total && done >= total){
-    txt.textContent = Number(done).toLocaleString('pt-BR') + ' conversas · em dia';
+    txt.textContent = t('list.conversations', {n: Number(done).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR')}) + ' · ' + t('toast.syncDone');
   } else if(total){
     txt.textContent = done + '/' + total + ' · faltam ' + (total - done);
   } else {
@@ -2645,18 +2702,17 @@ async function loadNotice(){
     const n = $('#notice');
     if(!st.sync_ok){
       n.className = 'show';
-      n.innerHTML = '<span class="ico">⏸</span><span><b>Sincronização desativada</b> — ' +
-        esc(st.reason || 'token expirado') + '. As conversas já salvas continuam legíveis e ' +
-        'pesquisáveis; nenhuma conversa nova será baixada até o token ser renovado.</span>';
+      n.innerHTML = '<span class="ico">⏸</span><span>' +
+        t('notice.syncOff', {reason: esc(st.reason || t('manage.expired'))}) + '</span>';
       const on = $('#online'); if(on){ on.disabled = true; on.checked = false; on.parentElement.style.opacity = .45; }
-      $('#hint').textContent = 'só índice local';
+      $('#hint').textContent = t('notice.localOnly');
     } else if(st.hours_left !== null && st.hours_left !== undefined && st.hours_left <= 120){
       n.className = 'show warn';
       const falta = prazoToken({hours_left: st.hours_left, minutes_left: st.minutes_left,
-                                days_left: st.days_left, expired: false}).replace(/^expira em /, '');
-      n.innerHTML = '<span class="ico">⏳</span><span>O token da conta expira em <b>' + falta +
-        '</b>. Depois disso a sincronização para sozinha — a leitura continua normal.</span>' +
-        '<button class="nact" id="nrenew">renovar token</button>';
+                                days_left: st.days_left, expired: false})
+                    .replace(t('manage.expiresIn', {t: ''}), '').trim();
+      n.innerHTML = '<span class="ico">⏳</span><span>' + t('notice.expires', {t: esc(falta)}) +
+        '</span><button class="nact" id="nrenew">' + t('notice.renew') + '</button>';
       const nb = $('#nrenew');
       if(nb) nb.onclick = () => { const b = $('#accmng'); if(b) b.click(); };
     } else {
@@ -2679,14 +2735,17 @@ async function startApp(){
   const s = await (await fetch(accUrl('/api/stats'))).json();
   state.stats = s;
   const br = d => dateOnly(d) ? d.split('-').reverse().join('/') : fmt(d);
-  $('#stats').textContent = s.conversations.toLocaleString('pt-BR') + ' conversas · ' +
-    (s.messages||0).toLocaleString('pt-BR') + ' mensagens · ' + br(s.first) + ' → ' + br(s.last);
+  const nf = n => Number(n || 0).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR');
+  $('#stats').textContent = t('stats.line', {c: nf(s.conversations), m: nf(s.messages),
+                                              a: br(s.first), b: br(s.last)});
   await loadList(true);
   routeFromHash();   // link direto: #/c/<id>
 }
 
 /* bootstrap: só entra se a aba já estava autenticada */
 (async () => {
+  aplicarIdioma();
+  montarSeletorIdioma();
   if(!authToken()){ showLogin(''); return; }
   const r = await _rawFetch('/api/stats', {headers: {'X-Auth-Token': authToken()}});
   if(r.status === 401){ sessionStorage.removeItem(AUTH_KEY); showLogin('Sessão encerrada — digite a senha.'); return; }

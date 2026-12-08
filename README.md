@@ -1,5 +1,9 @@
 # ChatGPT Explorer
 
+[![build](https://github.com/felinto-dev/chatgpt-explorer/actions/workflows/build.yml/badge.svg)](https://github.com/felinto-dev/chatgpt-explorer/actions/workflows/build.yml)
+[![publish](https://github.com/felinto-dev/chatgpt-explorer/actions/workflows/publish.yml/badge.svg)](https://github.com/felinto-dev/chatgpt-explorer/actions/workflows/publish.yml)
+[![ghcr](https://img.shields.io/badge/ghcr.io-chatgpt--explorer-blue)](https://github.com/felinto-dev/chatgpt-explorer/pkgs/container/chatgpt-explorer)
+
 A local, **read-only** viewer and search engine for your own ChatGPT history — plus an
 MCP server so AI agents can query that archive.
 
@@ -51,10 +55,20 @@ Everything is read-only by design — see [Read-only, enforced](#read-only-enfor
 ## Quick start (Docker)
 
 ```bash
-git clone https://github.com/<you>/chatgpt-explorer.git
+docker run -d --name chatgpt-explorer -p 8765:8765 \
+  -v "$PWD/ce-data:/data" ghcr.io/felinto-dev/chatgpt-explorer:latest
+```
+
+Or from source:
+
+```bash
+git clone https://github.com/felinto-dev/chatgpt-explorer.git
 cd chatgpt-explorer
 docker compose up -d --build
 ```
+
+Images are published to GHCR on every push to `main` (`:latest`, `:main`, `:sha-…`) and on tags
+(`:1.2.3`), built for `linux/amd64` and `linux/arm64`.
 
 Open <http://localhost:8765> and set the access password on first run (stored hashed in
 `./data/secrets.db`).
