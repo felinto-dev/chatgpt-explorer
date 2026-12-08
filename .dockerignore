@@ -1,0 +1,25 @@
+# só o código entra na imagem — nada de dados, tokens ou logs
+data
+chatgpt.db
+secrets.db
+mcp_tokens.json
+auth.txt
+token.txt
+raw
+files
+exports
+*.log
+*.marker
+sync_state.json
+indirect_scan*.txt
+index-*.json
+projects-*.json
+files-manifest-*.json
+conversations_index.json
+__pycache__
+*.bak
+.git
+.gitignore
+docker-compose.yml
+README.md
+LICENSE

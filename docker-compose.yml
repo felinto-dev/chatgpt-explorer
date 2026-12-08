@@ -1,0 +1,22 @@
+services:
+  chatgpt-explorer:
+    build: .
+    image: chatgpt-explorer:latest
+    container_name: chatgpt-explorer
+    ports:
+      - "8765:8765"
+    volumes:
+      # seus dados ficam no host, fora da imagem e fora do repositório
+      - ./data:/data
+    environment:
+      CHATGPT_ARCHIVE_DIR: /data
+      CHATGPT_ARCHIVE_PORT: "8765"
+      # 127.0.0.1 = só esta máquina | 0.0.0.0 = rede local (exige a senha)
+      CHATGPT_ARCHIVE_HOST: 0.0.0.0
+    restart: unless-stopped
+    # o app só escreve em /data; o resto do filesystem pode ser somente leitura
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true

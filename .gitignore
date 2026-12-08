@@ -1,0 +1,28 @@
+# ---- dados locais: NUNCA versionar ----
+data/
+chatgpt.db
+secrets.db
+mcp_tokens.json
+auth.txt
+token.txt
+raw/
+files/
+exports/
+*.log
+*.marker
+sync_state.json
+indirect_scan*.txt
+index-*.json
+projects-*.json
+files-manifest-*.json
+conversations_index.json
+
+# ---- lixo de execução ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+*.bak
+*.tmp
+.env
