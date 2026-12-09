@@ -18,6 +18,20 @@ NS_AUTH = "https://api.openai.com/auth"
 NS_PROFILE = "https://api.openai.com/profile"
 
 
+def _ensure_schema():
+    """Adds the `proxy` column to databases created before it existed."""
+    if not SECRETS_DB.exists():
+        return
+    con = sqlite3.connect(SECRETS_DB)
+    try:
+        colunas = {linha[1] for linha in con.execute("PRAGMA table_info(account)")}
+        if colunas and "proxy" not in colunas:
+            con.execute("ALTER TABLE account ADD COLUMN proxy TEXT")
+            con.commit()
+    finally:
+        con.close()
+
+
 def _connect(rw=False):
     if rw:
         con = sqlite3.connect(SECRETS_DB)
@@ -28,7 +42,8 @@ def _connect(rw=False):
             plan TEXT,
             token TEXT NOT NULL,
             added_at INTEGER,
-            updated_at INTEGER)""")
+            updated_at INTEGER,
+            proxy TEXT)""")
         con.commit()
         os.chmod(SECRETS_DB, 0o600)
         return con
@@ -37,6 +52,9 @@ def _connect(rw=False):
     c = sqlite3.connect(f"file:{SECRETS_DB}?mode=ro", uri=True)
     c.row_factory = sqlite3.Row
     return c
+
+
+_ensure_schema()
 
 
 def decode_token(tok):
@@ -63,8 +81,8 @@ def list_accounts():
     out = []
     if con is not None:
         try:
-            for r in con.execute("SELECT id,label,email,plan,token,added_at,updated_at FROM account "
-                                 "ORDER BY added_at"):
+            for r in con.execute("SELECT id,label,email,plan,token,added_at,updated_at,proxy "
+                                 "FROM account ORDER BY added_at"):
                 info = decode_token(r["token"])
                 out.append({
                     "id": r["id"],
@@ -73,6 +91,7 @@ def list_accounts():
                     "plan": r["plan"],
                     "added_at": r["added_at"],
                     "updated_at": r["updated_at"],
+                    "proxy": r["proxy"] or "",
                     "exp": info.get("exp", 0),
                     "days_left": int((info.get("exp", 0) - time.time()) // 86400) if info.get("exp") else None,
                     "hours_left": int((info.get("exp", 0) - time.time()) // 3600) if info.get("exp") else None,
@@ -84,6 +103,31 @@ def list_accounts():
         finally:
             con.close()
     return out
+
+
+def get_proxy(account_id):
+    """Proxy list configured for this account (one per line), or ""."""
+    con = _connect()
+    if con is None:
+        return ""
+    try:
+        row = con.execute("SELECT proxy FROM account WHERE id=?", (account_id,)).fetchone()
+        return (row["proxy"] if row else "") or ""
+    except sqlite3.Error:
+        return ""
+    finally:
+        con.close()
+
+
+def set_proxy(account_id, texto):
+    """Stores the proxy list for one account. Empty string disables it."""
+    con = _connect(rw=True)
+    try:
+        con.execute("UPDATE account SET proxy=?, updated_at=? WHERE id=?",
+                    ((texto or "").strip(), int(time.time()), account_id))
+        con.commit()
+    finally:
+        con.close()
 
 
 def get_token(account_id):

@@ -126,6 +126,7 @@ Background sync: `python3 sync_cron.py` (conversations) and `python3 sync_files.
 | `CHATGPT_ARCHIVE_DIR` | `/data` | where the archive lives (mounted volume) |
 | `CHATGPT_ARCHIVE_PORT` | `8765` | HTTP port inside the container |
 | `CHATGPT_ARCHIVE_HOST` | `0.0.0.0` | bind address |
+| `CHATGPT_EXPLORER_PROXY` | _(empty)_ | default proxy list for accounts without their own |
 
 The password comes from the environment, so there is no first-run setup step: the container
 reads `CHATGPT_EXPLORER_PASSWORD` and compares it in memory — nothing is written to disk.
@@ -134,6 +135,35 @@ that variable and without a stored hash, the app generates a password once and p
 logs (`panel password generated: …`), so a bare `docker run` is never locked out.
 
 Conversations live in the named volume `<app>-data`; the image itself has no data.
+
+## Proxy for sync
+
+ChatGPT rate-limits per IP (roughly one conversation request per minute per account). If you
+sync several accounts from the same connection — or the same account from several machines — you
+can route the sync through proxies.
+
+Each account has its own list, one proxy per line, in **manage → Proxy for sync**:
+
+```
+http://user:pass@10.0.0.5:8080
+socks5://10.0.0.6:1080
+socks5h://10.0.0.7:1080
+```
+
+- **Schemes:** `http`, `https` (TLS to the proxy), `socks5` (DNS resolved locally) and
+  `socks5h` (DNS resolved by the proxy). HTTP proxies accept `user:pass@` basic auth; SOCKS5
+  accepts username/password authentication too.
+- **Rotation:** with more than one entry, requests rotate round-robin and fall back to the next
+  proxy if one refuses the tunnel.
+- **Scope:** the proxy applies to sync (conversations and attachments) and to the on-demand
+  calls made from the UI (online search, fetch, projects, token renewal).
+- **Environment fallback:** `CHATGPT_EXPLORER_PROXY` (same format, comma or newline separated)
+  is used for accounts without their own list — handy in Docker/CapRover.
+- **Test button:** makes a real `GET /backend-api/me` through the proxy and reports status and
+  latency, so you know it works before the next sync round.
+
+The proxy cannot widen what the app may do: the https-only, `chatgpt.com`-only, GET-only checks
+run *before* the proxy is considered.
 
 ## MCP (AI agents)
 

@@ -363,7 +363,8 @@ def api_online(params):
     url = "https://chatgpt.com/backend-api/conversations/search?" + urllib.parse.urlencode(
         {"query": q, "limit": 60})
     import net
-    with net.open_get(url, _auth_headers(acc_id), timeout=40) as r:
+    with net.open_get(url, _auth_headers(acc_id), timeout=40,
+                      pool=_proxy_pool(acc_id)) as r:
         d = json.loads(r.read())
     c = conn()
     if acc_id:
@@ -405,7 +406,8 @@ def api_fetch(params):
         body = None
         for attempt in range(3):
             try:
-                with net.open_get(url, _auth_headers(acc_id), timeout=90) as r:
+                with net.open_get(url, _auth_headers(acc_id), timeout=90,
+                                  pool=_proxy_pool(acc_id)) as r:
                     body = r.read()
                 break
             except urllib.error.HTTPError as e:
@@ -448,7 +450,8 @@ def api_projects(params):
                     p["cursor"] = cursor
                 url = ("https://chatgpt.com/backend-api/gizmos/snorlax/sidebar?"
                        + urllib.parse.urlencode(p))
-                with net.open_get(url, _auth_headers(acc_id), timeout=45) as r:
+                with net.open_get(url, _auth_headers(acc_id), timeout=45,
+                                  pool=_proxy_pool(acc_id)) as r:
                     d = json.loads(r.read())
                 items += d.get("items") or []
                 cursor = d.get("cursor")
@@ -596,6 +599,88 @@ def _mcp_scope(chave):
     return None if contas == ["*"] or "*" in contas else contas
 
 
+def _proxy_pool(account_id=""):
+    """Proxy pool of an account (falls back to CHATGPT_EXPLORER_PROXY)."""
+    import accounts as acc_mod
+    import proxy as proxy_client
+    texto = ""
+    if account_id:
+        try:
+            texto = acc_mod.get_proxy(account_id)
+        except Exception:
+            texto = ""
+    texto = texto or os.environ.get("CHATGPT_EXPLORER_PROXY", "")
+    if not texto.strip():
+        return None
+    try:
+        return proxy_client.Pool(proxy_client.parse_pool(texto))
+    except ValueError:
+        return None
+
+
+def api_proxy_get(params=None):
+    """Proxy list configured for one account (plus the environment default)."""
+    import accounts as acc_mod
+    import proxy as proxy_client
+    acc = ((params or {}).get("account") or "").strip()
+    if not acc:
+        return {"error": "account required"}
+    texto = acc_mod.get_proxy(acc)
+    try:
+        descrito = proxy_client.Pool(proxy_client.parse_pool(texto)).describe()
+    except ValueError as e:
+        descrito = []
+        texto = texto or ""
+    return {"account": acc, "proxy": texto, "parsed": descrito,
+            "env_fallback": bool(os.environ.get("CHATGPT_EXPLORER_PROXY"))}
+
+
+def api_proxy_save(params=None):
+    """Stores the proxy list for an account (one per line; empty disables it)."""
+    import accounts as acc_mod
+    import proxy as proxy_client
+    p = params or {}
+    acc = (p.get("account") or "").strip()
+    texto = (p.get("proxy") or "").strip()
+    if not acc:
+        return {"ok": False, "error": "account required"}
+    try:
+        proxy_client.parse_pool(texto)      # validate before saving
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    acc_mod.set_proxy(acc, texto)
+    return {"ok": True, "parsed": proxy_client.Pool(
+        proxy_client.parse_pool(texto)).describe()}
+
+
+def api_proxy_test(params=None):
+    """Tries a real GET against chatgpt.com through the proxy (read-only)."""
+    import accounts as acc_mod
+    import proxy as proxy_client
+    p = params or {}
+    acc = (p.get("account") or "").strip()
+    texto = (p.get("proxy") or "").strip() or acc_mod.get_proxy(acc)
+    if not texto:
+        return {"ok": False, "error": "no proxy to test"}
+    try:
+        pool = proxy_client.Pool(proxy_client.parse_pool(texto))
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    t0 = time.time()
+    try:
+        with net.open_get("https://chatgpt.com/backend-api/me", _auth_headers(acc),
+                          timeout=25, pool=pool) as r:
+            corpo = r.read()
+        return {"ok": True, "status": r.status, "ms": int((time.time() - t0) * 1000),
+                "proxies": pool.describe(), "bytes": len(corpo)}
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "status": e.code, "error": f"HTTP {e.code}",
+                "ms": int((time.time() - t0) * 1000), "proxies": pool.describe()}
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}",
+                "ms": int((time.time() - t0) * 1000)}
+
+
 def _lan_ip():
     import socket
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -727,7 +812,8 @@ def api_status(params=None):
     }
 
 
-ROUTES = {"/api/accounts": api_accounts, "/api/mcp/keys": api_mcp_keys, "/api/status": api_status, "/api/list": api_list,
+ROUTES = {"/api/accounts": api_accounts, "/api/mcp/keys": api_mcp_keys,
+          "/api/account/proxy": api_proxy_get, "/api/status": api_status, "/api/list": api_list,
           "/api/conversation": api_conv, "/api/stats": api_stats,
           "/api/files": api_files, "/api/files/stats": api_files_stats,
           "/api/online": api_online, "/api/fetch": api_fetch, "/api/projects": api_projects,
@@ -857,6 +943,16 @@ class H(http.server.SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if u.path.startswith("/mcp"):
             return self._mcp(u)
+        if u.path in ("/api/account/proxy/save", "/api/account/proxy/test"):
+            if not _valid_session(self.headers.get("X-Auth-Token") or ""):
+                return self._send_json({"error": "não autenticado"}, 401)
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                data = json.loads(self.rfile.read(n) or b"{}")
+            except Exception:
+                data = {}
+            fn = api_proxy_save if u.path.endswith("/save") else api_proxy_test
+            return self._send_json(fn(data))
         if u.path in ("/api/mcp/keys/create", "/api/mcp/keys/rotate", "/api/mcp/keys/delete"):
             if not _valid_session(self.headers.get("X-Auth-Token") or ""):
                 return self._send_json({"error": "não autenticado"}, 401)
@@ -888,7 +984,8 @@ class H(http.server.SimpleHTTPRequestHandler):
                     raise ValueError("esse token já expirou")
                 with net.open_get("https://chatgpt.com/backend-api/me",
                                   {"Authorization": "Bearer " + token, "User-Agent": "Mozilla/5.0",
-                                   "Accept": "*/*", "Referer": "https://chatgpt.com/"}, timeout=30) as r:
+                                   "Accept": "*/*", "Referer": "https://chatgpt.com/"},
+                                  timeout=30, pool=_proxy_pool(acc_id)) as r:
                     r.read()
                 acc = acc_mod.renew_token(acc_id, token)
             except ValueError as e:

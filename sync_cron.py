@@ -353,6 +353,24 @@ def main():
         _lock_release()
 
 
+def _pool_for(account_id):
+    """Proxy pool configured for the account (falls back to the environment)."""
+    import proxy as proxy_client
+    texto = ""
+    try:
+        texto = accounts.get_proxy(account_id)
+    except Exception:
+        texto = ""
+    texto = texto or os.environ.get("CHATGPT_EXPLORER_PROXY", "")
+    if not texto.strip():
+        return None
+    try:
+        return proxy_client.Pool(proxy_client.parse_pool(texto))
+    except ValueError as e:
+        log(f"[{account_id[:8]}] proxy inválido: {e}")
+        return None
+
+
 def _run_rounds():
     contas = accounts.list_accounts()
     if not contas:
@@ -360,6 +378,8 @@ def _run_rounds():
         return
     for acc in contas:
         aid = acc["id"]
+        # per-account proxy (or CHATGPT_EXPLORER_PROXY) for every request of this round
+        net.set_proxy(_pool_for(aid))
         if acc.get("expired"):
             st = read_state()["accounts"].get(aid, {})
             if st.get("ok") is not False:

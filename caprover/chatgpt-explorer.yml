@@ -17,6 +17,8 @@ services:
             CHATGPT_ARCHIVE_HOST: 0.0.0.0
             # web panel password (never written to disk: compared in memory)
             CHATGPT_EXPLORER_PASSWORD: $$cap_panel_password
+            # optional: default proxy list for accounts without their own
+            CHATGPT_EXPLORER_PROXY: $$cap_proxy
         caproverExtra:
             containerHttpPort: '8765'
 caproverOneClickApp:
@@ -28,6 +30,13 @@ caproverOneClickApp:
               You can change it later by editing this environment variable.
           defaultValue: $$cap_gen_random_hex(16)
           validRegex: /^.{8,}$/
+        - id: $$cap_proxy
+          label: Proxy for sync (optional)
+          description: >-
+              One per line or comma separated: http://user:pass@host:8080, socks5://host:1080.
+              Used for accounts that do not define their own proxy. Leave empty to sync directly.
+          defaultValue: ''
+          validRegex: /^([^\s]*)$/
         - id: $$cap_image_tag
           label: Image tag
           defaultValue: latest

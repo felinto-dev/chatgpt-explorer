@@ -13,6 +13,8 @@ services:
       CHATGPT_ARCHIVE_PORT: "8765"
       # 127.0.0.1 = this machine only | 0.0.0.0 = local network (password required)
       CHATGPT_ARCHIVE_HOST: 0.0.0.0
+      # optional default proxy for accounts without their own list
+      # CHATGPT_EXPLORER_PROXY: "socks5://host:1080" 
     restart: unless-stopped
     # the app only writes to /data; the rest of the filesystem can be read-only
     read_only: true

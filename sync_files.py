@@ -48,11 +48,29 @@ def _lock():
     return False
 
 
+def _pool_for(account_id):
+    """Proxy pool configured for the account (falls back to the environment)."""
+    import proxy as proxy_client
+    texto = ""
+    try:
+        texto = accounts.get_proxy(account_id)
+    except Exception:
+        texto = ""
+    texto = texto or os.environ.get("CHATGPT_EXPLORER_PROXY", "")
+    if not texto.strip():
+        return None
+    try:
+        return proxy_client.Pool(proxy_client.parse_pool(texto))
+    except ValueError:
+        return None
+
+
 def rodada(max_por_conta=MAX_PER_ROUND, verbose=True):
     t0 = time.time()
     total_ok = 0
     for acc in accounts.list_accounts():
         aid = acc["id"]
+        net.set_proxy(_pool_for(aid))
         if acc.get("expired"):
             continue
         files.scan_account(aid)          # manifesto sempre em dia com o raw
