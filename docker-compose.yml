@@ -6,15 +6,15 @@ services:
     ports:
       - "8765:8765"
     volumes:
-      # seus dados ficam no host, fora da imagem e fora do repositório
+      # your data lives on the host, outside the image and outside the repository
       - ./data:/data
     environment:
       CHATGPT_ARCHIVE_DIR: /data
       CHATGPT_ARCHIVE_PORT: "8765"
-      # 127.0.0.1 = só esta máquina | 0.0.0.0 = rede local (exige a senha)
+      # 127.0.0.1 = this machine only | 0.0.0.0 = local network (password required)
       CHATGPT_ARCHIVE_HOST: 0.0.0.0
     restart: unless-stopped
-    # o app só escreve em /data; o resto do filesystem pode ser somente leitura
+    # the app only writes to /data; the rest of the filesystem can be read-only
     read_only: true
     tmpfs:
       - /tmp

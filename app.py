@@ -36,7 +36,7 @@ def api_list(params):
     limit = min(int(params.get("limit") or 60), 300)
     offset = max(int(params.get("offset") or 0), 0)
     sort = params.get("sort") or "updated"
-    # campo + direção; "created" mantido por compatibilidade
+    # field + direction; "created" kept for compatibility
     ORDERS = {
         "updated": ("update_time", "DESC"),
         "created": ("create_time", "DESC"),
@@ -48,9 +48,9 @@ def api_list(params):
         fq = fts_query(q)
         if not fq:
             return {"items": [], "total": 0, "query": q}
-        # relevância por padrão; data quando o usuário escolhe uma ordenação
+        # relevance by default; date when the user picks a sort order
         outer = "score" if sort == "updated" else f"cv.{col} {dirn}"
-        # a busca respeita a conta selecionada
+        # the search honours the selected account
         acc_cond = " AND COALESCE(cv.account,'') = ?" if account else ""
         acc_args = (account,) if account else ()
         rows = c.execute(f"""
@@ -165,7 +165,7 @@ def api_pii_items(params):
 
 
 def _norm_pii(kind, valor):
-    """Chave de comparação: 111.444.777-35 e 11144477735 são o mesmo CPF."""
+    """Comparison key: 111.444.777-35 and 11144477735 are the same CPF."""
     v = (valor or "").strip()
     if kind == "email":
         return v.lower()
@@ -196,7 +196,7 @@ def _pii_rows(account="", kind=""):
 
 
 def api_pii_groups(params):
-    """Agrupa por valor normalizado: o mesmo CPF/telefone em várias conversas vira uma linha."""
+    """Groups by normalised value: the same CPF/phone across conversations becomes one row."""
     account = (params.get("account") or "").strip()
     kind = (params.get("kind") or "").strip()
     q = (params.get("q") or "").strip()
@@ -226,7 +226,7 @@ def api_pii_groups(params):
 
 
 def api_pii_group(params):
-    """Todas as conversas que citam um valor (qualquer que seja a formatação)."""
+    """Every conversation citing a value (whatever the formatting)."""
     account = (params.get("account") or "").strip()
     kind = params.get("kind") or ""
     alvo = _norm_pii(kind, params.get("value") or "")
@@ -254,7 +254,7 @@ def api_pii_group(params):
     for cid, cv in por_conv.items():
         meta = metadados.get(cid)
         convs.append({"id": cid,
-                      "title": (meta["title"] if meta else "") or "(sem título)",
+                      "title": (meta["title"] if meta else "") or "",
                       "create": (meta["create_time"] if meta else "") or "",
                       "update": (meta["update_time"] if meta else "") or "",
                       "hits": cv["hits"], "msg_id": cv["msg_id"], "ts": cv["ts"],
@@ -264,7 +264,7 @@ def api_pii_group(params):
 
 
 def api_pii_conv(params):
-    """Valores sensíveis de uma conversa, para o destaque no leitor."""
+    """Sensitive values of a conversation, for the highlight in the reader."""
     cid = params.get("id") or ""
     c = conn()
     try:
@@ -295,7 +295,7 @@ def api_conv(params):
 
 
 def api_files(params=None):
-    """Anexos de uma conversa (ou resumo da conta)."""
+    """Attachments of a conversation (or a summary of the account)."""
     import files as fm
     p = params or {}
     account = (p.get("account") or "").strip()
@@ -355,7 +355,7 @@ def _auth_headers(account_id=""):
 
 
 def api_online(params):
-    """Busca na conta inteira via API do ChatGPT. Somente GET."""
+    """Search the whole account through the ChatGPT API. GET only."""
     q = (params.get("q") or "").strip()
     if not q:
         return {"items": [], "total": 0, "query": "", "source": "online"}
@@ -377,7 +377,7 @@ def api_online(params):
         pl = it.get("payload") or {}
         items.append({
             "id": cid,
-            "title": it.get("title") or "(sem título)",
+            "title": it.get("title") or "",
             "update": _iso(it.get("update_time")),
             "snippet": pl.get("snippet") or "",
             "kind": pl.get("kind") or "",
@@ -387,7 +387,7 @@ def api_online(params):
 
 
 def api_fetch(params):
-    """Baixa uma conversa que ainda não está no arquivo e reindexa. Somente GET."""
+    """Downloads a conversation that is not in the archive yet and reindexes it. GET only."""
     from paths import BASE
     import accounts as acc_mod
     acc_id = (params.get("account") or "").strip()
@@ -426,7 +426,7 @@ def api_fetch(params):
 
 
 def api_projects(params):
-    """Lista de projetos (ChatGPT Projects). GET no sidebar; cache em disco."""
+    """Project list (ChatGPT Projects). GET on the sidebar; on-disk cache."""
     from paths import BASE
     import accounts as acc_mod
     acc_id = (params.get("account") or "").strip()
@@ -469,7 +469,7 @@ def api_projects(params):
             disp = g.get("display") or {}
             out.append({
                 "id": g.get("id"),
-                "name": disp.get("name") or "(sem nome)",
+                "name": disp.get("name") or "",
                 "created": g.get("created_at") or "",
                 "updated": g.get("updated_at") or "",
                 "interactions": g.get("num_interactions") or 0,
@@ -481,7 +481,7 @@ def api_projects(params):
         data = {"items": out, "total": len(out)}
         cache.write_text(json.dumps(data, ensure_ascii=False))
 
-    # quantas conversas de cada projeto existem no arquivo local
+    # how many conversations of each project exist in the local archive
     c = conn()
     counts, spans = {}, {}
     for gid, n, lo, hi in c.execute(
@@ -492,7 +492,7 @@ def api_projects(params):
     for p in data["items"]:
         p["local"] = counts.get(p["id"], 0)
 
-    # projetos que existem nas conversas mas não estão no sidebar (apagados/ocultos)
+    # projects that exist in the conversations but not in the sidebar (deleted/hidden)
     known = {p["id"] for p in data["items"]}
     for gid, n in counts.items():
         if gid in known:
@@ -513,7 +513,7 @@ def _mcp_keys_path():
 
 
 def _mcp_load():
-    """Chaves de acesso MCP: cada uma tem escopo (todas as contas ou uma lista)."""
+    """MCP access keys: each one carries a scope (all accounts or a list)."""
     try:
         dados = json.loads(_mcp_keys_path().read_text())
     except Exception:
@@ -521,7 +521,7 @@ def _mcp_load():
     chaves = dados.get("keys")
     if isinstance(chaves, list):
         return chaves
-    # migração do modelo antigo (um token por conta em mcp_tokens.json)
+    # migration from the old model (one token per account in mcp_tokens.json)
     antigas = {}
     try:
         antigas = json.loads((ARCHIVE_BASE / "mcp_tokens.json").read_text())
@@ -565,7 +565,7 @@ def _mcp_new_key(label, accounts):
 
 
 def _mcp_resolve(ident):
-    """Aceita o id de uma chave ou o id de uma conta (compatibilidade). Retorna a chave."""
+    """Accepts a key id or an account id (compatibility). Returns the key."""
     chaves = _mcp_load()
     for c in chaves:
         if c.get("id") == ident:
@@ -573,7 +573,7 @@ def _mcp_resolve(ident):
     for c in chaves:
         if c.get("accounts") == [ident]:
             return c
-    # /mcp/<account_id> pedido pela primeira vez: cria a chave daquela conta
+    # /mcp/<account_id> requested for the first time: create that account's key
     try:
         import accounts as acc_mod
         if any(a["id"] == ident for a in acc_mod.list_accounts()):
@@ -609,7 +609,7 @@ def _lan_ip():
 
 
 def api_mcp_keys(params=None):
-    """Chaves MCP com URL, token e escopo — é o que o painel gerir mostra."""
+    """MCP keys with URL, token and scope — what the manage panel shows."""
     import accounts as acc_mod
     try:
         contas = {c["id"]: c.get("label") or c["id"] for c in acc_mod.list_accounts()}
@@ -669,7 +669,7 @@ def api_mcp_key_delete(params=None):
 
 
 def api_accounts(params=None):
-    """Lista as contas + estado do sync de cada uma."""
+    """Lists the accounts plus the sync state of each one."""
     import accounts as acc_mod
     st = {}
     try:
@@ -684,14 +684,14 @@ def api_accounts(params=None):
         a2["reason"] = s.get("reason", "")
         a2["checked_at"] = s.get("checked_at")
         a2["conversations_local"] = s.get("conversations")
-        # "rodando" só vale se a rodada começou há menos de 15 min
-        # (protege contra processo morto no meio e estado preso)
+        # "running" only counts when the round started less than 15 min ago
+        # (protects against a process dying mid-round and a stuck state)
         started = s.get("started_at") or 0
         a2["running"] = bool(s.get("running")) and (time.time() - started) < 900
         a2["done"] = s.get("done")
         a2["total"] = s.get("total")
         a2["started_at"] = s.get("started_at")
-        # total conhecido no índice do servidor, mesmo antes da 1ª rodada
+        # total known from the server index, even before the first round
         try:
             idx = json.loads((ARCHIVE_BASE / f"index-{a['id']}.json").read_text())
             a2["index_total"] = len(idx)
@@ -702,7 +702,7 @@ def api_accounts(params=None):
 
 
 def api_status(params=None):
-    """Estado da sincronização + validade do token da conta pedida."""
+    """Sync state + token validity of the requested account."""
     from paths import BASE
     import accounts as acc_mod
     acc_id = ((params or {}).get("account") or "").strip()
@@ -734,7 +734,7 @@ ROUTES = {"/api/accounts": api_accounts, "/api/mcp/keys": api_mcp_keys, "/api/st
           "/api/touch": lambda params=None: {"ok": True}}
 
 
-# ---------- autenticação por senha ----------
+# ---------- password authentication ----------
 from paths import BASE as ARCHIVE_BASE  # noqa: E402
 
 AUTH_FILE = ARCHIVE_BASE / "auth.txt"
@@ -748,11 +748,11 @@ def _stored_hash():
 
 
 IDLE_TIMEOUT = int(os.environ.get("CHATGPT_ARCHIVE_IDLE", "300"))   # 5 min
-SESSIONS = {}   # sid -> último uso (epoch)
+SESSIONS = {}   # sid -> last use (epoch)
 
 
 def _new_session():
-    """Cria uma sessão em memória. Expirada por inatividade no servidor."""
+    """Creates an in-memory session. Expired by server-side inactivity."""
     sid = secrets.token_hex(16)
     SESSIONS[sid] = time.time()
     return sid
@@ -772,7 +772,7 @@ def _valid_session(sid):
 
 
 def _env_password():
-    """Senha vinda do ambiente (Docker/CapRover). Vence o hash em disco."""
+    """Password from the environment (Docker/CapRover). Wins over the on-disk hash."""
     for nome in ("CHATGPT_EXPLORER_PASSWORD", "CHATGPT_ARCHIVE_PASSWORD"):
         valor = os.environ.get(nome)
         if valor:
@@ -809,7 +809,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def _mcp(self, u):
-        """Endpoint MCP: /mcp/<key_id> (ou o id da conta, por compatibilidade)."""
+        """MCP endpoint: /mcp/<key_id> (or the account id, for compatibility)."""
         import mcp_core
         ident = u.path[len("/mcp"):].strip("/").split("/")[0]
         if u.path.rstrip("/") == "/mcp" or not ident:
@@ -895,7 +895,7 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self._send_json({"ok": False, "error": str(e)}, 400)
             except Exception as e:
                 return self._send_json({"ok": False, "error": f"token recusado ({type(e).__name__})"}, 400)
-            # reativa a sincronização desta conta na próxima rodada
+            # re-enable this account's sync on the next round
             try:
                 st = json.loads((ARCHIVE_BASE / "sync_state.json").read_text())
                 st.get("accounts", {}).pop(acc_id, None)
@@ -984,7 +984,7 @@ class H(http.server.SimpleHTTPRequestHandler):
                     raise ValueError("token sem campo exp — não parece um accessToken do ChatGPT")
                 if info["exp"] < time.time():
                     raise ValueError("esse token já expirou")
-                # valida de verdade: chama /me com o token (GET)
+                # real validation: call /me with the token (GET)
                 with net.open_get("https://chatgpt.com/backend-api/me",
                                   {"Authorization": "Bearer " + token,
                                    "User-Agent": "Mozilla/5.0", "Accept": "*/*",
@@ -1015,7 +1015,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         if u.path.startswith("/mcp"):
-            # o MCP aqui é JSON-RPC por POST; GET só informa como usar
+            # MCP here is JSON-RPC over POST; GET only explains how to use it
             corpo = json.dumps({"error": "use POST neste endpoint",
                                 "exemplo": '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
                                 "auth": "Authorization: Bearer <token da conta>"}).encode()
@@ -1122,7 +1122,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(dados)
 
     def _serve_file(self, params):
-        """Serve um anexo já baixado. Exige sessão válida (header ou ?k=)."""
+        """Serves an already downloaded attachment. Needs a valid session (header or ?k=)."""
         import files as fm
         sid = self.headers.get("X-Auth-Token") or params.get("k") or ""
         if not _valid_session(sid):
@@ -1154,7 +1154,7 @@ class S(socketserver.ThreadingTCPServer):
 
 if __name__ == "__main__":
     if not _env_password() and not _stored_hash():
-        # primeira execução sem CHATGPT_EXPLORER_PASSWORD: cria uma senha e mostra no log
+        # first run without CHATGPT_EXPLORER_PASSWORD: create a password and print it in the log
         provisoria = secrets.token_urlsafe(9)
         ARCHIVE_BASE.mkdir(parents=True, exist_ok=True)
         AUTH_FILE.write_text(hashlib.sha256(provisoria.encode()).hexdigest())

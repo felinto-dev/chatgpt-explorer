@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Anexos do arquivo: descoberta, download e manifesto.
+"""Attachments of the archive: discovery, download and manifest.
 
 Somente GET. O token nunca é gravado aqui — vem de accounts.get_token().
 Os binários ficam em files/<account_id>/<file_id>.<ext>.
@@ -16,7 +16,7 @@ BASE = pathlib.Path(__file__).resolve().parent
 RAW = BASE / "raw"
 FILES = BASE / "files"
 
-# esquemas de ponteiro vistos no payload
+# pointer schemes seen in the payload
 SCHEMES = ("sediment://", "file-service://")
 
 MIME_EXT = {
@@ -81,7 +81,7 @@ def _file_id(ptr):
 
 
 def scan_account(account_id, force=False):
-    """Percorre o raw da conta e monta o manifesto de anexos.
+    """Walks the account's raw payloads and builds the attachment manifest.
 
     Retorna o manifesto (dict file_id -> entrada). Preserva o que já foi baixado.
     """
@@ -106,7 +106,7 @@ def scan_account(account_id, force=False):
             content = msg.get("content") or {}
             author = (msg.get("author") or {}).get("name") or ""
 
-            # 1) anexos declarados no metadata (nome, mime e tamanho reais)
+            # 1) attachments declared in metadata (real name, mime and size)
             for a in (meta.get("attachments") or []):
                 fid = a.get("id")
                 if not fid:
@@ -129,7 +129,7 @@ def scan_account(account_id, force=False):
                     "gone": old.get("gone"),
                 }
 
-            # 2) ponteiros dentro das partes (imagens geradas e enviadas)
+            # 2) pointers inside the parts (generated and uploaded images)
             for p in (content.get("parts") or []):
                 if not isinstance(p, dict):
                     continue
@@ -155,7 +155,7 @@ def scan_account(account_id, force=False):
                     "gone": old.get("gone"),
                 }
 
-    # chaves compostas antigas (`conv#file_x`) viram lixo depois da correção
+    # old composite keys (`conv#file_x`) become junk after the fix
     for k in [k for k in man if "#" in k]:
         man.pop(k, None)
     save_manifest(account_id, man)
@@ -173,7 +173,7 @@ def _headers(account_id):
 
 
 def _marcar_morto(account_id, file_id, motivo):
-    """Anexo que a OpenAI não tem mais: registra no manifesto para não gastar fila."""
+    """Attachment OpenAI no longer has: recorded so it stops using the queue."""
     man = load_manifest(account_id)
     e = man.get(file_id)
     if e is not None:
@@ -182,11 +182,11 @@ def _marcar_morto(account_id, file_id, motivo):
 
 
 def _resolve(account_id, file_id, h, timeout):
-    """GET do link de download.
+    """GET for the download link.
 
-    Códigos definitivos, todos viram `gone`: 404/410 (blob apagado), 422 (id inválido) e
-    403 `{"detail":"Forbidden"}` — imagens antigas que a OpenAI não serve mais para este
-    token. 429 continua sendo ritmo: não marca, só pede nova tentativa depois.
+    Permanent codes, all recorded as `gone`: 404/410 (blob deleted), 422 (invalid id) and
+    403 `{"detail":"Forbidden"}` — old images OpenAI no longer serves for this token.
+    429 keeps meaning rate limiting: it does not mark anything, it just asks for a retry.
     """
     url = f"https://chatgpt.com/backend-api/files/download/{file_id}"
     try:
@@ -202,7 +202,7 @@ def _resolve(account_id, file_id, h, timeout):
 
 
 def download(account_id, file_id, h=None, timeout=120):
-    """Baixa um anexo. Retorna (caminho, bytes) ou (None, motivo)."""
+    """Downloads one attachment. Returns (path, bytes) or (None, reason)."""
     h = h or _headers(account_id)
     info, erro = _resolve(account_id, file_id, h, 60)
     if erro:
@@ -245,7 +245,7 @@ def download(account_id, file_id, h=None, timeout=120):
 
 
 def local_file(account_id, file_id):
-    """Caminho local de um anexo já baixado, ou None."""
+    """Local path of an attachment already downloaded, or None."""
     e = load_manifest(account_id).get(file_id) or {}
     if not e.get("local"):
         return None
@@ -254,7 +254,7 @@ def local_file(account_id, file_id):
 
 
 def conv_files(account_id, conv_id):
-    """Anexos de uma conversa, com flag de disponibilidade local."""
+    """Attachments of a conversation, with a local availability flag."""
     out = []
     for e in load_manifest(account_id).values():
         if e.get("conv") != conv_id:
@@ -262,7 +262,7 @@ def conv_files(account_id, conv_id):
         e = dict(e)
         e["available"] = bool(local_file(account_id, e["file_id"]))
         e["gone"] = bool(e.get("gone"))
-        # mesmo formato de ts usado no índice (ISO com segundos)
+        # same ts format used in the index (ISO with seconds)
         try:
             import datetime
             e["ts_iso"] = datetime.datetime.fromtimestamp(

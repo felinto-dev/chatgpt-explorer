@@ -1,4 +1,4 @@
-"""Saneamento do markup de widget do ChatGPT (porte Python do stripWidgets do front)."""
+"""Cleans up ChatGPT widget markup (Python port of the front-end stripWidgets)."""
 import re
 
 ICONS = {'alarm-clock': '⏰', 'alert-triangle': '⚠️', 'arrow-right': '→', 'check': '✓',

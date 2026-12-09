@@ -607,7 +607,7 @@ input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
 .msg.slim{margin-bottom:10px}
 .msg.slim .role{opacity:.75}
 
-/* ações da mensagem (aparecem no hover) */
+/* message actions (shown on hover) */
 .macts{display:flex;gap:2px;margin-top:6px;opacity:0;transition:opacity .14s}
 .msg:hover .macts,.msg:focus-within .macts{opacity:1}
 .msg.user .macts{justify-content:flex-end}
@@ -616,7 +616,7 @@ input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
   align-items:center;gap:5px}
 .mact:hover{background:var(--surface);border-color:var(--line);color:var(--fg)}
 
-/* pilha de versões */
+/* version stack */
 .vers{grid-column:auto;justify-self:start;display:inline-flex;width:fit-content;
   align-items:center;gap:6px;margin:0 0 8px;padding:3px 9px;
   border:1px solid rgba(122,162,255,.3);border-radius:999px;background:rgba(122,162,255,.08);
@@ -743,7 +743,7 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
   font-family:inherit}
 .lcard button:hover{background:#7aa2ff}
 
-/* painel de dados sensíveis */
+/* sensitive-data panel */
 #piimod .pcard{padding:22px 24px;width:740px;max-width:96vw;max-height:90vh;
   display:flex;flex-direction:column}
 #piimod .pchip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);
@@ -788,7 +788,7 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
   color:var(--dim) !important;border-radius:999px !important;padding:6px 12px !important;
   font-size:11.5px !important}
 
-/* projetos */
+/* projects */
 .phead{padding:18px 22px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
 .phead h2{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .phead .pmeta{color:var(--faint);font-size:12px}
@@ -1031,7 +1031,7 @@ function montarSeletorIdioma(){
   sel.onchange = () => { localStorage.setItem("ce_lang", sel.value); location.reload(); };
 }
 
-/* ---------- autenticação (por aba) ---------- */
+/* ---------- authentication (per tab) ---------- */
 const AUTH_KEY = 'cgpt_auth';
 const authToken = () => { try { return sessionStorage.getItem(AUTH_KEY) || ''; } catch(e){ return ''; } };
 
@@ -1116,7 +1116,7 @@ function noteActivity(){
 ['mousemove','mousedown','keydown','wheel','scroll','touchstart','focus']
   .forEach(ev => window.addEventListener(ev, noteActivity, {passive: true}));
 
-// heartbeat: só enquanto houver atividade, mantém a sessão viva no servidor
+// heartbeat: only while there is activity, keeps the session alive on the server
 hbTimer = setInterval(() => {
   if(!authToken()) return;
   if(Date.now() - lastActivity > IDLE_MS) return;
@@ -1162,7 +1162,7 @@ const STRUCT = new Set(['box','row','col','column','stack','card','text','badge'
                         'group','list','list-item','tabs','tab','progress','progress-bar']);
 
 function parseTag(s, start){
-  // retorna [tagCompleta, indiceDepois] respeitando aspas, {} e ()
+  // returns [fullTag, indexAfter], respecting quotes, {} and ()
   let j = start + 1, q = null, depth = 0;
   while (j < s.length){
     const ch = s[j];
@@ -1215,15 +1215,15 @@ function stripWidgets(s){
   // tags de template (#each / #if / /each / /if)
   out = out.replace(/^[ \t]*\{[#/:][a-z]+[^}]*\}[ \t]*$/gm, '');
   out = out.replace(/\{[#/:](each|if|await|key)[^}]*\}/g, '');
-  // linha que era só o fecho do bloco de código
+  // line that was only the closing fence of a code block
   out = out.replace(/\n[ \t]*\}[ \t]*(?=\n)/g, '\n');
-  // expressões de template: {task}, {done.length} ...
+  // template expressions: {task}, {done.length} ...
   out = out.replace(/^[ \t]*\{[^{}\n]{1,160}\}[ \t]*$/gm, '');
   out = out.replace(/\{[A-Za-z_$][\w$.]*\}/g, '');
   out = out.replace(/^[ \t]*(?:de[ \t]*)+$/gm, '');
-  // linhas só com espaços
+  // whitespace-only lines
   out = out.replace(/^[ \t]+$/gm, '');
-  // excesso de linhas em branco
+  // too many blank lines
   out = out.replace(/\n{3,}/g, '\n\n');
   return out;
 }
@@ -1239,14 +1239,14 @@ function markTerms(html, terms){
     }).join('');
     let re;
     try { re = new RegExp('(' + body + ')','gi'); } catch(e) { continue; }
-    // não destacar dentro de tags
+    // do not highlight inside tags
     out = out.replace(/(<[^>]*>)|([^<]+)/g, (m, tag, txt) =>
       tag ? tag : txt.replace(re, '<span class="hl">$1</span>'));
   }
   return out;
 }
 
-// ---------- anexos ----------
+// ---------- attachments ----------
 const ATTS = {};
 
 async function loadAttachments(convId){
@@ -1268,7 +1268,7 @@ async function loadAttachments(convId){
     let alvo = null;
     try { alvo = threadEl.querySelector('.msg[data-ts="' + CSS.escape(k) + '"]'); }catch(_){}
     if(!alvo){
-      // fallback: última mensagem anterior ao anexo
+      // fallback: last message before the attachment
       const msgs = [...threadEl.querySelectorAll('.msg[data-ts]')];
       for(const m of msgs){ if((m.dataset.ts || '') <= k) alvo = m; else break; }
     }
@@ -1278,7 +1278,7 @@ async function loadAttachments(convId){
     box.innerHTML = porTs[k].map(attHtml).join('');
     (alvo.querySelector('.body') || alvo).appendChild(box);
   }
-  // imagens já baixadas: carrega como blob (o token vai no header, não na URL)
+  // already downloaded images: load as blob (the token goes in the header, not the URL)
   threadEl.querySelectorAll('.att img[data-fid]').forEach(hidratar);
 }
 
@@ -1375,7 +1375,7 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape') $('#lightbox').classList.remove('show');
 });
 
-// ---------- camada "nos bastidores": ferramentas, fontes, raciocínio ----------
+// ---------- "behind the scenes" layer: tools, sources, reasoning ----------
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
@@ -1437,7 +1437,7 @@ function srcBlock(x){
     '<ol>' + itens + '</ol></details>';
 }
 
-// marcadores internos de citação do ChatGPT (U+E200..U+E201) e restos 【n†source】
+// ChatGPT internal citation markers (U+E200..U+E201) and leftover 【n†source】
 const CITES = /[\uE200][^\uE201]*[\uE201]|【\d+†[^】]*】/g;
 
 function prettyJson(t){
@@ -1446,7 +1446,7 @@ function prettyJson(t){
   try{
     const v = JSON.parse(s);
     let out = JSON.stringify(v, null, 2);
-    // payloads às vezes vêm com escape duplo: \u00e7 literal
+    // payloads sometimes arrive double-escaped: literal \u00e7
     out = out.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
     if(out.length > 6000) out = out.slice(0, 6000) + '\n… (truncado)';
     return out;
@@ -1471,7 +1471,7 @@ function msgBody(m){
 }
 
 function mdLite(raw){
-  // blocos de código protegidos, depois saneamento do markup de widget
+  // protected code blocks first, then sanitize the widget markup
   const blocks = [];
   let s = raw.replace(/```[\w+-]*\n?([\s\S]*?)```/g, (m, code) => {
     blocks.push('<pre><code>' + esc(code.replace(/\n$/,'')) + '</code></pre>');
@@ -1557,7 +1557,7 @@ function telaBoasVindas(){
   });
 }
 
-/* ---------- copiar uma mensagem ---------- */
+/* ---------- copy one message ---------- */
 function ligarAcoesMensagens(){
   const achar = mid => {
     const c = state.conv;
@@ -1581,7 +1581,7 @@ function ligarAcoesMensagens(){
   });
 }
 
-/* ---------- agrupar a lista por período ---------- */
+/* ---------- group the list by period ---------- */
 function escopoRotulo(chave){
   const contas = chave.accounts || ['*'];
   if(contas[0] === '*') return t('mcp.scopeAll');
@@ -1671,7 +1671,7 @@ function renderList(newItems, reset){
   }
 }
 
-/* ---------------- projetos ---------------- */
+/* ---------------- projects ---------------- */
 const fmtD = s => dateOnly(s) ? s.split('-').reverse().join('/') : fmt(s);
 
 async function loadProjects(force){
@@ -1746,7 +1746,7 @@ async function openProject(id, push){
   if(push !== false && location.hash !== '#/p/' + id) history.pushState({project:id}, '', '#/p/' + id);
 }
 
-/* ---------- versões alternativas (regenerações/edições) ---------- */
+/* ---------- alternative versions (regenerations/edits) ---------- */
 function versCtl(idx, branches, role){
   const info = branches && branches[idx];
   if(!info || info.n < 2) return '';
@@ -1847,7 +1847,7 @@ async function openConv(id, push){
   state.conv = {messages: d.messages};
   state.versions = {}; state.piiVals = null;
 
-  // tudo de uma vez: Ctrl+F do navegador alcança a conversa inteira
+  // all at once: the browser's Ctrl+F reaches the whole conversation
   const parts = [];
   let diaAtual = '';
   for(const m of shown){
@@ -1888,7 +1888,7 @@ async function openConv(id, push){
   }
 }
 
-/* ---------- dados sensíveis ---------- */
+/* ---------- sensitive data ---------- */
 const PII_ROT = {cpf:'CPF', cnpj:'CNPJ', email:'e-mail', telefone:'telefone', cartao:'cartão',
                  cep:'CEP', jwt:'token JWT', chave:'chave de API', senha:'senha'};
 let piiState = {kind:'', kinds:[], items:[], grupos:[], modo:'grupos', q:'', abertos:new Set()};
@@ -2139,7 +2139,7 @@ async function openRemote(it){
   }catch(e){ toast(t('toast.downloadFailed')); }
 }
 
-/* ---------- rota por conversa: #/c/<id> ---------- */
+/* ---------- per-conversation route: #/c/<id> ---------- */
 function routeFromHash(){
   const pc = location.hash.match(/^#\/p\/([A-Za-z0-9-]+)/);
   if(pc){
@@ -2161,7 +2161,7 @@ function routeFromHash(){
 window.addEventListener('hashchange', routeFromHash);
 window.addEventListener('popstate', routeFromHash);
 
-/* ---------- data flutuante ao rolar ---------- */
+/* ---------- floating date while scrolling ---------- */
 let dayRaf = null;
 function updateDayFloat(){
   const el = document.getElementById('daynow');
@@ -2222,8 +2222,8 @@ $('#accsel').addEventListener('change', async e => {
   await startApp();
 });
 
-// Prazo do token: dias quando falta muito, horas quando falta menos de 2 dias,
-// minutos quando falta menos de 1 hora.
+// Token deadline: days when there is a lot of time, hours when less than 2 days,
+// minutes when less than 1 hour.
 function prazoToken(a){
   if(!a) return '';
   if(a.expired) return t('manage.expired');
@@ -2547,7 +2547,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 $('#online').onchange = e => { state.online = e.target.checked; loadList(true); };
 $('#showraw').onchange = e => { state.showRaw = e.target.checked; if(state.active) openConv(state.active); };
 
-/* ---------- copiar conversa inteira ---------- */
+/* ---------- copy the whole conversation ---------- */
 function toast(msg){
   let t = document.getElementById('toast');
   if(!t){ t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
@@ -2565,7 +2565,7 @@ function visibleMsgs(){
   return state.allMsgs.filter(m => state.showTools || (m.role !== 'tool' && m.role !== 'system'));
 }
 
-// texto de saída: saneado por padrão; bruto quando "markup bruto" está ligado
+// output text: sanitized by default; raw when "raw markup" is on
 function outText(m){
   return state.showRaw ? (m.text || '') : stripWidgets(m.text || '');
 }
@@ -2749,7 +2749,7 @@ async function startApp(){
   routeFromHash();   // link direto: #/c/<id>
 }
 
-/* bootstrap: só entra se a aba já estava autenticada */
+/* bootstrap: only enters if the tab was already authenticated */
 (async () => {
   aplicarIdioma();
   montarSeletorIdioma();

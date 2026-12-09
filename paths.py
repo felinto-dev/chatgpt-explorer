@@ -8,5 +8,5 @@ DB = BASE / "chatgpt.db"
 TOKEN = BASE / "token.txt"
 IDX = BASE / "conversations_index.json"
 PORT = int(os.environ.get("CHATGPT_ARCHIVE_PORT", "8765"))
-# 127.0.0.1 = só este Mac | 0.0.0.0 = qualquer aparelho da rede local
+# 127.0.0.1 = this Mac only | 0.0.0.0 = any device on the local network
 HOST = os.environ.get("CHATGPT_ARCHIVE_HOST", "0.0.0.0")

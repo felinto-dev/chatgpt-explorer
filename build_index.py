@@ -50,7 +50,7 @@ def msg_text(m):
     return "\n".join(out).strip()
 
 def extra_of(m):
-    """Metadados que valem render: ferramenta, fontes, raciocínio, busca."""
+    """Metadata worth rendering: tool, sources, reasoning, search."""
     if not m:
         return None
     a = m.get("author") or {}
@@ -66,7 +66,7 @@ def extra_of(m):
     if a.get("role") == "tool" and m.get("recipient"):
         e["recipient"] = m.get("recipient")
 
-    # raciocínio (modelos thinking)
+    # reasoning (thinking models)
     sums = [t.get("summary") for t in (c.get("thoughts") or [])
             if isinstance(t, dict) and t.get("summary")]
     if sums:
@@ -74,7 +74,7 @@ def extra_of(m):
     if c.get("content_type") == "reasoning_recap" and isinstance(c.get("content"), str):
         e["recap"] = c["content"]
 
-    # fontes citadas (dedup por URL normalizada)
+    # cited sources (deduped by normalised URL)
     refs, vistos = [], set()
 
     def _chave(u):
@@ -109,7 +109,7 @@ def extra_of(m):
     if refs:
         e["refs"] = refs[:40]
 
-    # resultados de busca (web.run)
+    # search results (web.run)
     grupos = md.get("search_result_groups") or []
     if grupos:
         res, n = [], 0
@@ -161,7 +161,7 @@ def main():
     CREATE INDEX IF NOT EXISTS idx_msg_conv ON msg(conv_id, idx);
     """)
     done = {r[0] for r in con.execute("SELECT id FROM conv")}
-    # raw/<conta>/<id>.json  (o formato antigo, raw/<id>.json, ainda é aceito)
+    # raw/<account>/<id>.json  (the old layout, raw/<id>.json, still works)
     pares = []
     for p in sorted(RAW.glob("*.json")):
         pares.append(("", p))

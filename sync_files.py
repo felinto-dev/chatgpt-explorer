@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baixa os anexos pendentes de todas as contas, em rodadas limitadas.
+"""Downloads the pending attachments of every account, in bounded rounds.
 
 Somente GET. Trava própria para não sobrepor rodadas.
 """
@@ -16,7 +16,7 @@ LOCK = BASE / "files.lock"
 LOG = BASE / "files.log"
 
 MAX_PER_ROUND = int(os.environ.get("FILES_MAX", "40"))
-PAUSA = float(os.environ.get("FILES_PAUSE", "1.2"))      # entre arquivos
+PAUSA = float(os.environ.get("FILES_PAUSE", "1.2"))      # between files
 BUDGET_S = int(os.environ.get("FILES_BUDGET", "300"))
 
 

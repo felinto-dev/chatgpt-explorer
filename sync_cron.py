@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rodada de sync read-only para TODAS as contas cadastradas.
+"""Read-only sync round for EVERY registered account.
 
 Para cada conta: descobre conversas novas/alteradas, baixa o que falta e reindexa.
 Conta com token expirado é marcada como desativada e pulada, sem loop de erro.
@@ -45,7 +45,7 @@ def write_state(account_id, ok, reason="", running=False, done=None, total=None)
         "conversations": len(list(accounts.raw_dir(account_id).glob("*.json"))),
     }
     prev = st["accounts"].get(account_id, {})
-    # preserva o progresso já conhecido quando quem escreve não informa
+    # keeps the progress already known when the writer does not report it
     entry["done"] = done if done is not None else prev.get("done")
     entry["total"] = total if total is not None else prev.get("total")
     if running:
@@ -90,7 +90,7 @@ def fetch_page(h, offset=0, limit=100):
 
 
 def refresh_recent(aid, h, max_age_s=120):
-    """1ª página só: 1 request. Faz conversa editada subir no topo em minutos."""
+    """First page only: 1 request. Makes an edited conversation surface within minutes."""
     idx = index_file(aid)
     if not idx.exists():
         return
@@ -205,7 +205,7 @@ def sync_account(acc):
 
     idx = index_file(aid)
     if not idx.exists():
-        # primeira rodada desta conta: monta a lista completa
+        # first round for this account: build the full list
         items, offset = [], 0
         while True:
             d = fetch_page(h, offset, 100)
@@ -270,7 +270,7 @@ def sync_account(acc):
             time.sleep(1.0)
 
     finally:
-        # nunca deixa o estado preso em "sincronizando"
+        # never leave the state stuck on "syncing"
         write_state(aid, True, running=False, done=len(have) + ok, total=total_alvo)
     log(f"[{aid[:8]}] +{ok} baixadas, faltam {max(0, len(todo) - ok)}")
     if ok:
@@ -283,7 +283,7 @@ def sync_account(acc):
         log(f"[{aid[:8]}] indice: {tail[0]}")
         write_state(aid, True)
 
-    # ramos alternativos (regenerações/edições), quando entra conversa nova
+    # alternative branches (regenerations/edits), when a new conversation arrives
     if ok:
         try:
             import branches
@@ -292,7 +292,7 @@ def sync_account(acc):
         except Exception as e:
             log(f"[{aid[:8]}] ramos falhou: {type(e).__name__}")
 
-    # varredura de dados sensíveis, quando entra conversa nova
+    # sensitive-data scan, when a new conversation arrives
     if ok:
         try:
             import sensitive
@@ -301,7 +301,7 @@ def sync_account(acc):
         except Exception as e:
             log(f"[{aid[:8]}] sensíveis falhou: {type(e).__name__}")
 
-    # varredura de referências indiretas, quando o acervo cresce
+    # indirect-reference scan, when the archive grows
     marker = BASE / "indirect_scan.done"
     total = total_conversations()
     prev = marker.read_text().strip() if marker.exists() else ""
@@ -318,7 +318,7 @@ LOCK = BASE / "sync.lock"
 
 
 def _lock_acquire():
-    """Evita duas rodadas simultâneas (cron de 10 min x rodada de até 10 min)."""
+    """Prevents two concurrent rounds (10-min cron x round of up to 10 min)."""
     for _ in range(2):
         try:
             fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)

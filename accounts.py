@@ -1,4 +1,4 @@
-"""Contas do arquivo: cada uma com seu accessToken, guardado em secrets.db.
+"""Accounts of the archive: each one with its accessToken, stored in secrets.db.
 
 Uma "conta" é identificada pelo `chatgpt_account_id` que vem dentro do JWT, então o
 mesmo e-mail trocando de token continua sendo a mesma conta (o token é atualizado).
@@ -40,7 +40,7 @@ def _connect(rw=False):
 
 
 def decode_token(tok):
-    """Lê o payload do JWT (sem validar assinatura — só para metadados)."""
+    """Reads the JWT payload (without verifying the signature — metadata only)."""
     try:
         p = tok.strip().split(".")[1]
         p += "=" * (-len(p) % 4)
@@ -112,7 +112,7 @@ def first_account():
 
 
 def add_account(token, label=""):
-    """Cadastra ou atualiza uma conta a partir do token. Devolve o registro."""
+    """Registers or updates an account from its token. Returns the record."""
     tok = (token or "").strip()
     if not tok.startswith("eyJ"):
         raise ValueError("isso não parece um accessToken (deve começar com 'eyJ')")
@@ -140,7 +140,7 @@ def add_account(token, label=""):
 
 
 def rename_account(account_id, label):
-    """Troca o apelido visível de uma conta."""
+    """Changes the visible nickname of an account."""
     lbl = (label or "").strip()
     if not lbl:
         raise ValueError("o apelido não pode ficar vazio")
@@ -159,7 +159,7 @@ def rename_account(account_id, label):
 
 
 def remove_account(account_id, purge=False):
-    """Remove a conta. purge=True apaga também os arquivos baixados dela."""
+    """Removes the account. purge=True also deletes its downloaded files."""
     import shutil
     con = _connect(rw=True)
     try:
@@ -178,7 +178,7 @@ def remove_account(account_id, purge=False):
                 f.unlink()
             except FileNotFoundError:
                 pass
-        # tira as conversas dessa conta do índice
+        # drop this account's conversations from the index
         try:
             import sqlite3 as _s
             db = BASE / "chatgpt.db"
@@ -197,7 +197,7 @@ def remove_account(account_id, purge=False):
 
 
 def renew_token(account_id, token):
-    """Troca o token de uma conta existente, exigindo que seja a mesma conta."""
+    """Replaces the token of an existing account, requiring it to be the same account."""
     tok = (token or "").strip()
     if not tok.startswith("eyJ"):
         raise ValueError("isso não parece um accessToken (deve começar com 'eyJ')")
@@ -222,7 +222,7 @@ def renew_token(account_id, token):
 
 
 def raw_dir(account_id):
-    """Pasta dos JSON brutos de uma conta."""
+    """Folder with the raw JSON payloads of an account."""
     d = BASE / "raw" / account_id
     d.mkdir(parents=True, exist_ok=True)
     return d

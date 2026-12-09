@@ -1,4 +1,4 @@
-"""Cliente HTTP do arquivo: SOMENTE GET, e SOMENTE para chatgpt.com.
+"""HTTP client of the archive: GET ONLY, and ONLY to chatgpt.com.
 
 Todo acesso à conta passa por aqui. A função `get()` recusa qualquer outra coisa:
 método diferente de GET, host fora da lista, esquema que não seja https.
@@ -15,7 +15,7 @@ FORBIDDEN_METHODS = {"POST", "PUT", "PATCH", "DELETE", "MERGE", "TRACE", "CONNEC
 
 
 class ReadOnlyViolation(PermissionError):
-    """Tentativa de sair do contrato somente-leitura."""
+    """Attempt to break the read-only contract."""
 
 
 def _check(url, method="GET"):
@@ -30,10 +30,10 @@ def _check(url, method="GET"):
 
 
 def open_get(url, headers, timeout=90):
-    """Abre a URL em modo leitura. Devolve a resposta (use como context manager)."""
+    """Opens the URL in read mode. Returns the response (use as a context manager)."""
     _check(url, "GET")
     req = urllib.request.Request(url, headers=headers, method="GET")
-    # dupla checagem: o próprio Request confirma o método que será enviado
+    # double check: the Request itself confirms the method that will be sent
     if req.get_method() != "GET":
         raise ReadOnlyViolation("Request não é GET")
     return urllib.request.urlopen(req, timeout=timeout)

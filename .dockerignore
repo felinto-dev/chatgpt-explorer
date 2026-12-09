@@ -1,4 +1,4 @@
-# só o código entra na imagem — nada de dados, tokens ou logs
+# only code goes into the image — no data, tokens or logs
 data
 chatgpt.db
 secrets.db

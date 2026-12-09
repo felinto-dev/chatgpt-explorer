@@ -1,4 +1,4 @@
-"""Armazenamento do token de sessão em SQLite (arquivo separado).
+"""Session token storage in SQLite (separate file).
 
 Por que separado de chatgpt.db: `build_index.py --rebuild` apaga e recria o banco do
 arquivo. Se o token morasse lá, um rebuild o destruiria — e qualquer cópia do
@@ -27,7 +27,7 @@ def _connect(rw=False):
 
 
 def get_token():
-    """Token atual. Prefere o SQLite; cai no token.txt só para migração."""
+    """Current token. Prefers SQLite; falls back to token.txt for migration only."""
     con = _connect()
     if con is not None:
         try:

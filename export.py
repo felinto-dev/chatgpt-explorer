@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exportação do acervo: markdown por conversa e zip do conjunto.
+"""Archive export: markdown per conversation and a zip of the whole set.
 
 Nada aqui toca a API do ChatGPT — lê só o índice local e os arquivos baixados.
 """
@@ -57,7 +57,7 @@ def _slug(s, n=60):
 
 
 def _limpar_citacoes(t):
-    """Remove marcadores internos de citação do ChatGPT."""
+    """Strips ChatGPT's internal citation markers."""
     t = re.sub(r"[\ue200][^\ue201]*[\ue201]", "", t or "")
     t = re.sub(r"【\d+†[^】]*】", "", t)
     return re.sub(r"[ \t]{2,}", " ", t)
@@ -81,7 +81,7 @@ ROTULOS = {"cpf": "CPF oculto", "cnpj": "CNPJ oculto", "email": "e-mail oculto",
 
 
 def valores_sensiveis(conv_id, kinds=None):
-    """Valores marcados pela varredura, opcionalmente filtrados por tipo."""
+    """Values flagged by the scan, optionally filtered by kind."""
     c = _conn()
     try:
         rows = c.execute("SELECT kind, value FROM pii WHERE conv_id = ?", (conv_id,)).fetchall()
@@ -100,7 +100,7 @@ def valores_sensiveis(conv_id, kinds=None):
 
 
 def ocultar(texto, vals):
-    """Troca cada valor por um marcador do seu tipo, do mais longo ao mais curto."""
+    """Replaces each value with a marker of its kind, longest first."""
     if not texto or not vals:
         return texto
     pares = [(v, ROTULOS.get(k, "dado oculto")) for k, vs in vals.items() for v in vs if v]
@@ -111,15 +111,15 @@ def ocultar(texto, vals):
 
 
 def nome_arquivo(conv, account_id):
-    """AAAA-MM-DD_titulo_id-curto.md"""
+    """YYYY-MM-DD_title_short-id.md"""
     dia = (_iso(conv["create_time"]) or "")[:10] or time.strftime("%Y-%m-%d")
     cid = conv["id"]
     return f"{dia}_{_slug(conv['title'])}_{cid[:8]}.md"
 
 
 def conv_markdown(conv, msgs, account_id, incluir_anexos=True, ocultar_kinds=None):
-    """Markdown de uma conversa, com frontmatter. `ocultar_kinds` mascara os
-    dados sensíveis daqueles tipos (só na exportação; a leitura nunca mascara)."""
+    """Markdown of a conversation, with frontmatter. `ocultar_kinds` masks the
+    sensitive values of those kinds (export only; reading never masks anything)."""
     ocultos = valores_sensiveis(conv["id"], ocultar_kinds) if ocultar_kinds else {}
     anexos = {}
     if incluir_anexos:
@@ -225,7 +225,7 @@ def conv_md_bytes(conv_id, account_id, ocultar_kinds=None):
 
 
 def zip_acervo(account_id, incluir_anexos=True, destino=None, ocultar_kinds=None):
-    """Zip com todas as conversas (.md) e, opcionalmente, os anexos."""
+    """Zip with every conversation (.md) and, optionally, the attachments."""
     c = _conn()
     try:
         convs = c.execute(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Varredura de dados sensíveis no acervo local.
+"""Sensitive-data scan over the local archive.
 
 Lê só o índice SQLite. Grava os achados numa tabela `pii` do mesmo DB, para a
 interface listar e para a exportação poder ocultar o que o usuário escolher.
@@ -20,11 +20,11 @@ KINDS = {
     "cartao": "cartão",
     "cep": "CEP",
     "jwt": "token JWT",
-    "chave": "chave de API",
-    "senha": "senha",
+    "chave": "API key",
+    "senha": "password",
 }
 
-# ---------------------------------------------------------------- validação
+# ---------------------------------------------------------------- validation
 
 def _digitos(s):
     return re.sub(r"\D", "", s or "")
@@ -89,7 +89,7 @@ ELO = {"4011", "4312", "4389", "4514", "4576", "5041", "5066", "5067", "5090",
 
 
 def senha_valida(s):
-    """`Password:` seguido de quebra de linha capturava a palavra da linha seguinte."""
+    """`Password:` followed by a line break used to capture the next line's word."""
     s = (s or "").strip()
     if len(s) < 4:
         return False
@@ -99,14 +99,14 @@ def senha_valida(s):
 
 
 def cartao_valido(s):
-    """Luhn sozinho não basta: 1 em cada 10 números aleatórios de 15-16 dígitos
-    passa. Exige BIN válido, comprimento coerente com o BIN e agrupamento
-    típico quando há separador."""
+    """Luhn alone is not enough: 1 in 10 random 15-16 digit numbers passes it.
+    This also requires a valid BIN, the length that BIN implies and the usual
+    grouping when a separator is present."""
     d = _digitos(s)
     if len(d) not in (15, 16) or len(set(d)) == 1 or not _luhn(d):
         return False
     grupos = tuple(len(g) for g in re.split(r"[\s-]+", s.strip()) if g)
-    # 15 dígitos sem o agrupamento 4-6-5 do Amex é indistinguível de um id
+    # 15 digits without Amex's 4-6-5 grouping is indistinguishable from an id
     if len(d) == 15 and grupos != (4, 6, 5):
         return False
     if len(d) == 16 and len(grupos) > 1 and grupos != (4, 4, 4, 4):
@@ -129,7 +129,7 @@ def cartao_valido(s):
     return False
 
 
-# ---------------------------------------------------------------- padrões
+# ---------------------------------------------------------------- patterns
 
 RE = {
     "cpf": re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"),
@@ -153,7 +153,7 @@ COLADO = set("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_/=&
 
 
 def _colado(n, m):
-    """True quando o número está grudado em texto/URL (id, nome de arquivo, sigla)."""
+    """True when the number is glued to text/URL (id, file name, acronym)."""
     i, j = m.start(), m.end()
     antes = n[i - 1] if i > 0 else ""
     depois = n[j] if j < len(n) else ""
@@ -161,7 +161,7 @@ def _colado(n, m):
 
 
 def achar(texto):
-    """Lista de (kind, valor) encontrados no texto, já validados e deduplicados."""
+    """List of (kind, value) found in the text, already validated and deduplicated."""
     if not texto:
         return []
     achados, vistos = [], set()
@@ -184,7 +184,7 @@ def achar(texto):
     return achados
 
 
-# ---------------------------------------------------------------- varredura
+# ---------------------------------------------------------------- scan
 
 def garantir_tabela(c):
     c.execute("""CREATE TABLE IF NOT EXISTS pii(

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Ramos alternativos: as respostas regeneradas/editadas ficam no payload bruto,
-fora do caminho até `current_node`. Aqui elas são extraídas para uma tabela
-própria, para a interface poder alternar entre versões.
+"""Alternative branches: regenerated/edited answers live in the raw payload,
+outside the path to `current_node`. Here they are extracted into their own table
+so the interface can switch between versions.
 
-Uso: python3 branches.py [conta]
+Usage: python3 branches.py [account]
 """
 import json
 import pathlib
@@ -25,7 +25,7 @@ def garantir(c):
 
 
 def grupos(payload):
-    """[{anchor_idx, versions:[{node, role, ts, text, active}]}] de uma conversa."""
+    """[{anchor_idx, versions:[{node, role, ts, text, active}]}] of a conversation."""
     mapping = payload.get("mapping") or {}
     chain = thread(payload)
     if not chain:

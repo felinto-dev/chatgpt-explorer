@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Varre as mensagens do usuário atrás de referências indiretas ao parceiro.
+"""Scans the user's messages for indirect references to the partner.
 
-Não depende de palavras-chave específicas: pontua coocorrência de
-pronome de terceira pessoa com sinais de intimidade, conflito, convivência etc.
-Uso:  python3 scan_indirect.py [--min 2] [--top 40]
+It does not rely on specific keywords: it scores the co-occurrence of a
+third-person pronoun with signs of intimacy, conflict, living together, etc.
+Usage: python3 scan_indirect.py [--min 2] [--top 40]
 """
 import sqlite3, pathlib, re, sys, argparse
 

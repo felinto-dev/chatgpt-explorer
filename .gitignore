@@ -1,4 +1,4 @@
-# ---- dados locais: NUNCA versionar ----
+# ---- local data: NEVER commit ----
 data/
 chatgpt.db
 secrets.db
@@ -17,7 +17,7 @@ projects-*.json
 files-manifest-*.json
 conversations_index.json
 
-# ---- lixo de execução ----
+# ---- run artifacts ----
 __pycache__/
 *.py[cod]
 .venv/

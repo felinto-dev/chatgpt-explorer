@@ -15,7 +15,7 @@ services:
             CHATGPT_ARCHIVE_DIR: /data
             CHATGPT_ARCHIVE_PORT: '8765'
             CHATGPT_ARCHIVE_HOST: 0.0.0.0
-            # senha do painel web (o app não a grava em texto: compara em memória)
+            # web panel password (never written to disk: compared in memory)
             CHATGPT_EXPLORER_PASSWORD: $$cap_panel_password
         caproverExtra:
             containerHttpPort: '8765'
