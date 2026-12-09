@@ -771,9 +771,23 @@ def _valid_session(sid):
     return True
 
 
+def _env_password():
+    """Senha vinda do ambiente (Docker/CapRover). Vence o hash em disco."""
+    for nome in ("CHATGPT_EXPLORER_PASSWORD", "CHATGPT_ARCHIVE_PASSWORD"):
+        valor = os.environ.get(nome)
+        if valor:
+            return valor
+    return ""
+
+
 def _check_password(pw):
+    if not isinstance(pw, str) or not pw:
+        return False
+    do_ambiente = _env_password()
+    if do_ambiente:
+        return hmac.compare_digest(pw.encode(), do_ambiente.encode())
     stored = _stored_hash()
-    if not stored or not isinstance(pw, str):
+    if not stored:
         return False
     calc = hashlib.sha256(pw.encode()).hexdigest()
     return hmac.compare_digest(calc, stored)
@@ -1139,6 +1153,24 @@ class S(socketserver.ThreadingTCPServer):
 
 
 if __name__ == "__main__":
+    if not _env_password() and not _stored_hash():
+        # primeira execução sem CHATGPT_EXPLORER_PASSWORD: cria uma senha e mostra no log
+        provisoria = secrets.token_urlsafe(9)
+        ARCHIVE_BASE.mkdir(parents=True, exist_ok=True)
+        AUTH_FILE.write_text(hashlib.sha256(provisoria.encode()).hexdigest())
+        try:
+            os.chmod(AUTH_FILE, 0o600)
+        except Exception:
+            pass
+        print("=" * 62, flush=True)
+        print(f"  senha do painel criada agora: {provisoria}", flush=True)
+        print("  ela só aparece aqui; para trocar, defina CHATGPT_EXPLORER_PASSWORD",
+              flush=True)
+        print("=" * 62, flush=True)
+        print("=" * 62, flush=True)
+        print(f"  panel password generated: {provisoria}", flush=True)
+        print("  set CHATGPT_EXPLORER_PASSWORD to override it", flush=True)
+        print("=" * 62, flush=True)
     print(f"escutando em http://{HOST}:{PORT}  (local: http://127.0.0.1:{PORT})", flush=True)
     if HOST not in ("127.0.0.1", "localhost"):
         print(f"AVISO: exposto na rede ({HOST}) — acesso exige a senha; "

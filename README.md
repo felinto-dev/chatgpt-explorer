@@ -115,6 +115,26 @@ Background sync: `python3 sync_cron.py` (conversations) and `python3 sync_files.
 | `CHATGPT_ARCHIVE_PORT` | `8765` | HTTP port |
 | `CHATGPT_ARCHIVE_HOST` | `0.0.0.0` | bind address (`127.0.0.1` for this machine only) |
 
+## CapRover
+
+`caprover/chatgpt-explorer.yml` is a ready one-click template: paste it into
+**Apps → One-Click Apps/Databases → `>> TEMPLATE <<`**, pick a password and deploy.
+
+| variable | default | meaning |
+|---|---|---|
+| `CHATGPT_EXPLORER_PASSWORD` | random 16-byte hex | web panel password (min. 8 chars) |
+| `CHATGPT_ARCHIVE_DIR` | `/data` | where the archive lives (mounted volume) |
+| `CHATGPT_ARCHIVE_PORT` | `8765` | HTTP port inside the container |
+| `CHATGPT_ARCHIVE_HOST` | `0.0.0.0` | bind address |
+
+The password comes from the environment, so there is no first-run setup step: the container
+reads `CHATGPT_EXPLORER_PASSWORD` and compares it in memory — nothing is written to disk.
+Change it later by editing the env var and redeploying. If you run the container **without**
+that variable and without a stored hash, the app generates a password once and prints it in the
+logs (`panel password generated: …`), so a bare `docker run` is never locked out.
+
+Conversations live in the named volume `<app>-data`; the image itself has no data.
+
 ## MCP (AI agents)
 
 Two transports, one tool set (`mcp_core.py`). Every key carries a **scope**: all accounts, or a

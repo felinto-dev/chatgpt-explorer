@@ -1,0 +1,55 @@
+# CapRover One-Click App — ChatGPT Explorer
+#
+# Paste this file into CapRover → Apps → One-Click Apps/Databases → ">> TEMPLATE <<".
+# The panel password comes from an environment variable, so no manual setup step is needed.
+#
+# Image: https://github.com/felinto-dev/chatgpt-explorer/pkgs/container/chatgpt-explorer
+captainVersion: 4
+services:
+    $$cap_appname:
+        image: ghcr.io/felinto-dev/chatgpt-explorer:$$cap_image_tag
+        volumes:
+            - $$cap_appname-data:/data
+        restart: always
+        environment:
+            CHATGPT_ARCHIVE_DIR: /data
+            CHATGPT_ARCHIVE_PORT: '8765'
+            CHATGPT_ARCHIVE_HOST: 0.0.0.0
+            # senha do painel web (o app não a grava em texto: compara em memória)
+            CHATGPT_EXPLORER_PASSWORD: $$cap_panel_password
+        caproverExtra:
+            containerHttpPort: '8765'
+caproverOneClickApp:
+    variables:
+        - id: $$cap_panel_password
+          label: Web panel password
+          description: >-
+              Password to open the web interface. Pick your own or keep the generated one.
+              You can change it later by editing this environment variable.
+          defaultValue: $$cap_gen_random_hex(16)
+          validRegex: /^.{8,}$/
+        - id: $$cap_image_tag
+          label: Image tag
+          defaultValue: latest
+          description: >-
+              Any tag from https://github.com/felinto-dev/chatgpt-explorer/pkgs/container/chatgpt-explorer
+              (latest, main, sha-xxxxxxx or a release version).
+          validRegex: /^[A-Za-z0-9._-]+$/
+    instructions:
+        start: >-
+            ChatGPT Explorer is a local, READ-ONLY viewer and search engine for your own ChatGPT
+            history, with an MCP server so AI agents can query it. The container holds code only:
+            your conversations live in the volume you are about to create, never in the image.
+        end: >-
+            Deployed. Open https://$$cap_appname.$$cap_root_domain and sign in with the password
+            you set (variable CHATGPT_EXPLORER_PASSWORD). Then click "+ account" and paste your own
+            accessToken from https://chatgpt.com/api/auth/session — the sync starts in the
+            background and takes a while (the ChatGPT API allows roughly one request per minute).
+            Nothing is ever written back to your account. Data stays in the volume
+            $$cap_appname-data.
+    displayName: ChatGPT Explorer
+    isOfficial: false
+    description: >-
+        Read-only viewer, full-text search and MCP server for your own ChatGPT history.
+        Conversations stay in a Docker volume; the image carries code only.
+    documentation: https://github.com/felinto-dev/chatgpt-explorer
