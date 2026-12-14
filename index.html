@@ -415,10 +415,22 @@ input[type=search]::placeholder{color:var(--faint)}
 input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
   box-shadow:0 0 0 3px rgba(122,162,255,.12)}
 
-.listtools{display:flex;align-items:center;gap:2px;padding:2px 12px 6px;overflow:hidden}
+.listtools{display:flex;align-items:center;gap:2px;padding:2px 12px 6px;flex-wrap:wrap;row-gap:3px}
 .listtools .sortbtn{flex:0 0 auto;white-space:nowrap}
-.listtools .tg{flex:0 1 auto;min-width:0;overflow:hidden}
-.listtools .tg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tfilters{display:flex;flex:1 0 100%;gap:14px;align-items:center;padding-left:8px}
+.tfilters .tg{flex:0 1 auto;min-width:0;overflow:hidden}
+.tfilters .tg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* themed checkboxes (native ones render as bright white squares on dark) */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:15px;height:15px;flex:0 0 15px;
+  margin:0;border-radius:4px;border:1.5px solid #5d6674;background:#151b23;cursor:pointer;
+  position:relative;transition:background .12s,border-color .12s}
+input[type=checkbox]:hover{border-color:#8a94a3}
+input[type=checkbox]:checked{background:#7aa2ff;border-color:#7aa2ff}
+input[type=checkbox]:checked::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;
+  border:solid #0b1220;border-width:0 2px 2px 0;transform:rotate(42deg)}
+input[type=checkbox]:focus-visible{outline:2px solid #7aa2ff;outline-offset:2px}
+#showpii:checked{background:#eab308;border-color:#eab308}
 .sortbtn{background:transparent;border:0;color:var(--faint);font:inherit;font-size:11.5px;
   border-radius:7px;padding:5px 8px;cursor:pointer}
 .sortbtn:hover{background:var(--surface);color:var(--fg)}
@@ -450,6 +462,13 @@ input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
 .list.searching .item .s{display:-webkit-box}
 .item .tag{background:#2b2413;color:#e8c477;border:1px solid #4a3d1c;border-radius:4px;
   padding:0 5px;font-size:9.5px}
+.item .tag.del{background:rgba(226,90,90,.14);color:#ff9f9f;border-color:rgba(226,90,90,.4)}
+.item.deleted .t{color:#c9b3b3}
+.deln{display:inline-flex;align-items:center;gap:7px;margin-top:7px;padding:4px 10px;
+  border-radius:999px;background:rgba(226,90,90,.12);border:1px solid rgba(226,90,90,.35);
+  color:#ffb3b3;font-size:11.5px}
+.deln[hidden]{display:none}
+.deln b{color:#ffd0d0;font-weight:600}
 .item .s .h{background:rgba(122,162,255,.2);color:#cfe0ff;border-radius:2px}
 
 .proj{padding:9px 10px;border-radius:9px;margin:0 0 2px;cursor:pointer;
@@ -863,7 +882,10 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
     </div>
     <div class="listtools">
       <button class="sortbtn" id="sort" data-i18n="nav.sortRecent" title="Sort conversations">↓ recent</button>
-      <label class="tg" data-i18n-title="nav.onlineTitle" title="Also search conversations that are not downloaded yet"><input type="checkbox" id="online"> <span data-i18n="nav.online">search account</span></label>
+      <span class="tfilters">
+        <label class="tg" data-i18n-title="nav.onlineTitle" title="Also search conversations that are not downloaded yet"><input type="checkbox" id="online"> <span data-i18n="nav.online">search account</span></label>
+        <label class="tg" data-i18n-title="nav.deletedTitle" title="Show only conversations that were deleted on ChatGPT"><input type="checkbox" id="onlydeleted"> <span data-i18n="nav.deleted">deleted</span></label>
+      </span>
     </div>
     <div class="listhead"><span id="count">—</span><span id="hint"></span></div>
     <div class="list" id="list"></div>
@@ -882,6 +904,7 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
       <div class="rhead">
         <div class="title" id="rtitle"></div>
         <div class="meta"><span id="rmeta"></span><span id="daynow"></span></div>
+        <div class="deln" id="rdel" hidden></div>
       </div>
       <label class="tg" data-i18n-title="reader.highlightTitle" title="Highlight CPF, e-mail, phone, passwords…"><input type="checkbox" id="showpii" checked=""> <span data-i18n="header.sensitive">sensitive</span></label>
       <button class="cp" id="expmd" data-i18n-title="reader.exportTitle" title="Download this conversation as Markdown" data-i18n="reader.export">export .md</button>
@@ -1050,6 +1073,10 @@ Object.assign(I18N.es, {"proxy.title":"Proxy para sincronizar","proxy.subtitle":
 Object.assign(I18N.en, {"reader.prevMatch":"Previous match (Shift+F3)","reader.nextMatch":"Next match (F3)"});
 Object.assign(I18N.pt, {"reader.prevMatch":"Correspondência anterior (Shift+F3)","reader.nextMatch":"Próxima correspondência (F3)"});
 Object.assign(I18N.es, {"reader.prevMatch":"Coincidencia anterior (Shift+F3)","reader.nextMatch":"Siguiente coincidencia (F3)"});
+
+Object.assign(I18N.en, {"nav.deleted":"deleted","nav.deletedTitle":"Show only conversations that were deleted on ChatGPT","list.deleted":"deleted","reader.deletedNote":"Deleted on ChatGPT on {d} — this is the archived copy. Nothing was removed from your disk."});
+Object.assign(I18N.pt, {"nav.deleted":"excluídas","nav.deletedTitle":"Mostrar só conversas que foram excluídas no ChatGPT","list.deleted":"excluída","reader.deletedNote":"Excluída no ChatGPT em {d} — esta é a cópia arquivada. Nada foi apagado do seu disco."});
+Object.assign(I18N.es, {"nav.deleted":"eliminadas","nav.deletedTitle":"Mostrar solo conversaciones eliminadas en ChatGPT","list.deleted":"eliminada","reader.deletedNote":"Eliminada en ChatGPT el {d} — esta es la copia archivada. No se borró nada de tu disco."});
 const LANGS = [["en","EN"],["pt","PT"],["es","ES"]];
 let LANG = (localStorage.getItem("ce_lang") || (navigator.language || "en").slice(0,2)).toLowerCase();
 if(!I18N[LANG]) LANG = "en";
@@ -1169,7 +1196,7 @@ hbTimer = setInterval(() => {
 $('#loginbtn').addEventListener('click', doLogin);
 $('#loginpw').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
 const listEl = $('#list'), threadEl = $('#thread');
-let state = { q:'', sort:'updated', offset:0, items:[], total:0, active:null, terms:[], matches:[], matchIdx:-1, showTools:false, showRaw:false, curConv:null, allMsgs:[], online:false,
+let state = { q:'', sort:'updated', offset:0, items:[], total:0, active:null, terms:[], matches:[], matchIdx:-1, showTools:false, showRaw:false, curConv:null, allMsgs:[], online:false, deleted:false,
               tab:'chats', projects:null, projectId:null,
               accounts:[], account:'' };
 let timer = null, reqSeq = 0;
@@ -1648,7 +1675,8 @@ function baldeData(iso){
 async function loadList(reset){
   if(reset){ state.offset = 0; state.items = []; listEl.innerHTML = ''; }
   const seq = ++reqSeq;
-  const p = new URLSearchParams({ q:state.q, sort:state.sort, limit:60, offset:state.offset });
+  const p = new URLSearchParams({ q:state.q, sort:state.sort, limit:60, offset:state.offset,
+                                  deleted: state.deleted ? 'only' : '' });
   p.set('account', currentAccount());
   const d = await (await fetch('/api/list?' + p)).json();
   if(seq !== reqSeq) return;
@@ -1698,8 +1726,10 @@ function renderList(newItems, reset){
     d.className = 'item'; d.dataset.id = it.id;
     if(it.id === state.active) d.classList.add('active');
     const snip = (it.snippet||'').replace(/\u0001/g,'\u0001').replace(/\u0002/g,'\u0002');
+    if(it.deleted) d.classList.add('deleted');
     d.innerHTML = '<div class="t">' + esc(it.title||t('common.untitled')) + '</div>' +
       '<div class="m"><span>' + fmt(state.sort === 'oldest' ? (it.create || it.update) : it.update) + '</span>' +
+      (it.deleted ? '<span class="tag del">' + esc(t('list.deleted')) + '</span>' : '') +
       (it.remote ? '<span class="tag">' + esc(t('list.notDownloaded')) + '</span>' : '<span>' + t((it.n_user||0)===1?'list.question':'list.questions',{n: it.n_user||0}) + '</span>') +
       (it.hits ? '<span>· ' + it.hits + (it.hits === 1 ? ' trecho' : ' trechos') + '</span>' : '') + '</div>' +
       (snip ? '<div class="s">' + esc(stripWidgets(snip)).replace(/\u0001/g,'<span class="h">').replace(/\u0002/g,'</span>') + '</div>' : '');
@@ -1885,6 +1915,16 @@ async function openConv(id, push){
   $('#rmeta').textContent = fmtLong(c.create_time) + ' → ' + fmtLong(c.update_time) +
     '  ·  ' + t('reader.messages', {n: c.n_msg}) + '  ·  ' + (c.model || t('common.untitled'));
   $('#rlink').href = 'https://chatgpt.com/c/' + id;
+  const avisoDel = $('#rdel');
+  if(avisoDel){
+    if(c.deleted_at){
+      avisoDel.hidden = false;
+      avisoDel.innerHTML = t('reader.deletedNote', {d: fmt(c.deleted_at)});
+    } else {
+      avisoDel.hidden = true;
+      avisoDel.textContent = '';
+    }
+  }
   // a hit inside a tool message needs the tool layer visible to exist in the DOM
   if(state.jumpMid){
     const alvo = d.messages.find(m => String(m.id) === String(state.jumpMid));
@@ -2725,6 +2765,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 });
 
 $('#online').onchange = e => { state.online = e.target.checked; loadList(true); };
+$('#onlydeleted').onchange = e => { state.deleted = e.target.checked; loadList(true); };
 $('#showraw').onchange = e => { state.showRaw = e.target.checked; if(state.active) openConv(state.active); };
 
 /* ---------- copy the whole conversation ---------- */

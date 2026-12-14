@@ -146,6 +146,14 @@ def refresh_full(aid, h, max_age_h=6):
             uniq.append(it)
         idx.write_text(json.dumps(uniq, ensure_ascii=False))
         log(f"[{aid[:8]}] lista renovada: {len(uniq)} conversas")
+        # conversations that vanished from the listing are flagged, never deleted
+        try:
+            import convstate
+            sumidas, voltaram = convstate.sync_marks(aid, [c["id"] for c in uniq])
+            if sumidas or voltaram:
+                log(f"[{aid[:8]}] excluídas: {sumidas} novas, {voltaram} restauradas")
+        except Exception as e:
+            log(f"[{aid[:8]}] convstate falhou: {type(e).__name__}: {e}")
 
 
 def stale_ids(aid, index):

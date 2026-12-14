@@ -176,9 +176,15 @@ def t_search(args, scope):
                 SELECT snippet(msg_fts, 0, char(1), char(2), ' … ', 24) s
                 FROM msg_fts WHERE msg_fts MATCH ? AND conv_id = ? LIMIT 1""",
                 (fq, r["id"])).fetchone()
+            try:
+                del_row = con.execute("SELECT deleted_at FROM conv_state WHERE conv_id = ?",
+                                      (r["id"],)).fetchone()
+            except sqlite3.Error:
+                del_row = None
             items.append({"id": r["id"], "title": r["title"], "account": r["account"],
                           "updated": r["update_time"], "messages": r["n_msg"],
                           "matches": r["hits"], "message_id": r["message_id"],
+                          "deleted": bool(del_row and del_row["deleted_at"]),
                           "snippet": clean(snip["s"] if snip else "")})
         return {"total": len(items), "items": items}
     finally:
@@ -202,12 +208,28 @@ def t_list(args, scope):
     where = ("WHERE " + " AND ".join(parts)) if parts else ""
     con = db()
     try:
-        total = con.execute(f"SELECT COUNT(*) c FROM conv {where}", args_sql).fetchone()["c"]
+        try:
+            con.execute("SELECT 1 FROM conv_state LIMIT 1")
+            tem_estado = True
+        except sqlite3.Error:
+            tem_estado = False
+        if tem_estado and args.get("deleted_only"):
+            parts.append("cs.deleted_at IS NOT NULL")
+            where = ("WHERE " + " AND ".join(parts)) if parts else ""
+        juncao = " LEFT JOIN conv_state cs ON cs.conv_id = cv.id" if tem_estado else ""
+        col_del = "cs.deleted_at" if tem_estado else "NULL AS deleted_at"
+        total = con.execute(
+            f"SELECT COUNT(*) c FROM conv cv{juncao} {where}", args_sql).fetchone()["c"]
         rows = con.execute(
-            f"SELECT id, title, account, create_time, update_time, n_msg, n_user, gizmo "
-            f"FROM conv {where} ORDER BY {order} LIMIT ? OFFSET ?",
-            (*args_sql, limit, offset)).fetchall()
-        return {"total": total, "items": [dict(r) for r in rows]}
+            f"SELECT cv.id, cv.title, cv.account, cv.create_time, cv.update_time, cv.n_msg, "
+            f"cv.n_user, cv.gizmo, {col_del} FROM conv cv{juncao} {where} "
+            f"ORDER BY cv.{order} LIMIT ? OFFSET ?", (*args_sql, limit, offset)).fetchall()
+        itens = []
+        for r in rows:
+            d = dict(r)
+            d["deleted"] = bool(d.pop("deleted_at", None))
+            itens.append(d)
+        return {"total": total, "items": itens}
     finally:
         con.close()
 
@@ -388,6 +410,8 @@ TOOLS = [
      {"type": "object",
       "properties": {"account": {"type": "string"}, "project": {"type": "string"},
                      "order": {"type": "string", "enum": ["recent", "oldest", "newest"]},
+                     "deleted_only": {"type": "boolean",
+                                      "description": "only conversations deleted on ChatGPT (kept in the archive)"},
                      "limit": {"type": "integer"}, "offset": {"type": "integer"}}}, t_list),
     ("read_conversation",
      "Read a whole conversation (roles, timestamps, text). Use after search_conversations.",

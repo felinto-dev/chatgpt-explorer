@@ -51,6 +51,8 @@ header. The choice is stored per browser; the server never sees it, and dates fo
 - **Attachments** downloaded locally and shown inline (click to zoom).
 - **Alternative versions**: regenerated answers and edited prompts, which the normal UI hides
   behind `current_node`.
+- **Deleted conversations are kept**: when a conversation disappears from the account listing it
+  is flagged, never removed — badge in the list, a note in the header and a `deleted` filter.
 - **Sensitive-data scan**: CPF/CNPJ (check digits), e-mail, phone, CEP, card (Luhn + BIN
   validation), passwords and tokens — grouped by value across conversations, with a
   "hide on export" option. Nothing is masked while you read.
@@ -137,6 +139,23 @@ that variable and without a stored hash, the app generates a password once and p
 logs (`panel password generated: …`), so a bare `docker run` is never locked out.
 
 Conversations live in the named volume `<app>-data`; the image itself has no data.
+
+## Deleted conversations
+
+The sync only ever adds. When a conversation that used to be listed is no longer returned by
+`/backend-api/conversations`, the payload stays on disk and the app records it in
+`conv_state(conv_id, deleted_at, seen_at)`:
+
+- the list shows a red `deleted` badge, the reader shows *Deleted on ChatGPT on… — this is the
+  archived copy*, and the sidebar has a `deleted` checkbox that filters to only those;
+- if you restore the conversation on ChatGPT it reappears in the listing and the flag clears by
+  itself;
+- the flag lives in its own table, so `build_index.py --rebuild` (which drops `conv`) cannot
+  lose it;
+- detection only compares listings: conversations that were never listed (archived ones, for
+  example) are never assumed deleted.
+
+MCP: `list_conversations(deleted_only=true)` and a `deleted` field on every search/listing result.
 
 ## Proxy for sync
 

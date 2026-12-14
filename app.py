@@ -33,6 +33,10 @@ def api_list(params):
     q = (params.get("q") or "").strip()
     project = (params.get("project") or "").strip()
     account = (params.get("account") or "").strip()
+    # "" = everything, "only" = deleted conversations, "hide" = skip them
+    deleted = (params.get("deleted") or "").strip().lower()
+    import convstate
+    dmap = convstate.map_deleted(account)
     limit = min(int(params.get("limit") or 60), 300)
     offset = max(int(params.get("offset") or 0), 0)
     sort = params.get("sort") or "updated"
@@ -77,27 +81,46 @@ def api_list(params):
             m = meta.get(r["conv_id"])
             if not m:
                 continue
+            foi = bool(dmap.get(m["id"]))
+            if (deleted == "only" and not foi) or (deleted == "hide" and foi):
+                continue
             items.append({"id": m["id"], "title": m["title"], "create": m["create_time"],
                           "update": m["update_time"], "n_msg": m["n_msg"], "n_user": m["n_user"],
                           "snippet": r["snip"], "hits": r["hits"],
-                          "hit_msg": r["hit_msg"]})
+                          "hit_msg": r["hit_msg"], "deleted": foi})
         total = c.execute(
             "SELECT COUNT(DISTINCT m.conv_id) FROM msg_fts m JOIN conv cv ON cv.id = m.conv_id "
             "WHERE m.msg_fts MATCH ?" + (" AND COALESCE(cv.account,'') = ?" if account else ""),
             (fq, *acc_args)).fetchone()[0]
+        if deleted:
+            total = len(items)
         return {"items": items, "total": total, "query": q}
     cond, args = [], []
     if project:
-        cond.append("gizmo = ?"); args.append(project)
+        cond.append("cv.gizmo = ?"); args.append(project)
     if account:
-        cond.append("COALESCE(account,'') = ?"); args.append(account)
+        cond.append("COALESCE(cv.account,'') = ?"); args.append(account)
+    # conv_state is created lazily by the sync; treat a missing table as "nothing deleted"
+    tem_estado = True
+    try:
+        c.execute("SELECT 1 FROM conv_state LIMIT 1")
+    except Exception:
+        tem_estado = False
+    if tem_estado and deleted == "only":
+        cond.append("cs.deleted_at IS NOT NULL")
+    elif tem_estado and deleted == "hide":
+        cond.append("cs.deleted_at IS NULL")
     where = ("WHERE " + " AND ".join(cond)) if cond else ""
+    juncao = " LEFT JOIN conv_state cs ON cs.conv_id = cv.id" if tem_estado else ""
+    col_del = "cs.deleted_at" if tem_estado else "NULL"
     rows = c.execute(
-        f"SELECT id,title,create_time,update_time,n_msg,n_user,chars,account FROM conv {where} "
-        f"ORDER BY {col} {dirn}, id LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
-    total = c.execute(f"SELECT COUNT(*) FROM conv {where}", args).fetchone()[0]
+        f"SELECT cv.id, cv.title, cv.create_time, cv.update_time, cv.n_msg, cv.n_user, "
+        f"cv.chars, cv.account, {col_del} AS deleted_at FROM conv cv{juncao} {where} "
+        f"ORDER BY cv.{col} {dirn}, cv.id LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
+    total = c.execute(f"SELECT COUNT(*) FROM conv cv{juncao} {where}", args).fetchone()[0]
     return {"items": [dict(r) | {"create": r["create_time"], "update": r["update_time"],
-                                 "snippet": "", "hits": 0} for r in rows],
+                                 "snippet": "", "hits": 0,
+                                 "deleted": bool(r["deleted_at"])} for r in rows],
             "total": total, "query": ""}
 
 
@@ -292,7 +315,10 @@ def api_conv(params):
                 pass
         msgs.append(m)
     import branches as br
-    return {"conversation": dict(cv), "messages": msgs, "branches": br.ler(cid)}
+    import convstate
+    conversa = dict(cv)
+    conversa["deleted_at"] = convstate.deleted_at(cid)
+    return {"conversation": conversa, "messages": msgs, "branches": br.ler(cid)}
 
 
 def api_files(params=None):
