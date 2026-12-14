@@ -627,6 +627,11 @@ input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
 .vers .vhint{color:#93a3b8;font-size:9.5px;text-transform:uppercase;letter-spacing:.5px;
   padding-left:6px;border-left:1px solid rgba(122,162,255,.25);margin-left:2px}
 .msg.alt .body{box-shadow:inset 2px 0 0 var(--accent)}
+/* brief highlight when arriving from a search result */
+.msg.flash .body{box-shadow:0 0 0 1px rgba(234,179,8,.45);border-radius:10px;
+  background:rgba(234,179,8,.06);transition:background .3s,box-shadow .3s}
+.msg.user.flash .body{background:var(--user)}
+.msg .body span.hl{background:rgba(234,179,8,.30);color:#ffe6a6;border-radius:3px;padding:0 2px}
 
 mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:0 2px;
   box-shadow:inset 0 -1px 0 rgba(234,179,8,.45);cursor:help}
@@ -1678,7 +1683,10 @@ function renderList(newItems, reset){
       (it.remote ? '<span class="tag">' + esc(t('list.notDownloaded')) + '</span>' : '<span>' + t((it.n_user||0)===1?'list.question':'list.questions',{n: it.n_user||0}) + '</span>') +
       (it.hits ? '<span>· ' + it.hits + (it.hits === 1 ? ' trecho' : ' trechos') + '</span>' : '') + '</div>' +
       (snip ? '<div class="s">' + esc(stripWidgets(snip)).replace(/\u0001/g,'<span class="h">').replace(/\u0002/g,'</span>') + '</div>' : '');
-    d.onclick = () => it.remote ? openRemote(it) : openConv(it.id);
+    d.onclick = () => {
+      state.jumpMid = it.hit_msg || null;      // exact message of the best excerpt
+      return it.remote ? openRemote(it) : openConv(it.id);
+    };
     listEl.appendChild(d);
   }
   if(state.items.length < state.total){
@@ -1857,6 +1865,14 @@ async function openConv(id, push){
   $('#rmeta').textContent = fmtLong(c.create_time) + ' → ' + fmtLong(c.update_time) +
     '  ·  ' + t('reader.messages', {n: c.n_msg}) + '  ·  ' + (c.model || t('common.untitled'));
   $('#rlink').href = 'https://chatgpt.com/c/' + id;
+  // a hit inside a tool message needs the tool layer visible to exist in the DOM
+  if(state.jumpMid){
+    const alvo = d.messages.find(m => String(m.id) === String(state.jumpMid));
+    if(alvo && (alvo.role === 'tool' || alvo.role === 'system')){
+      state.showTools = true;
+      const cb = $('#showtools'); if(cb) cb.checked = true;
+    }
+  }
   const shown = d.messages.filter(m => state.showTools || (m.role !== 'tool' && m.role !== 'system'));
   if(shown.length !== d.messages.length){
     $('#rmeta').textContent += '  ·  ' + t('reader.hidden', {n: d.messages.length - shown.length});
@@ -1894,6 +1910,7 @@ async function openConv(id, push){
   ligarCopiarCodigo();
   ligarAcoesMensagens();
   threadEl.scrollTop = 0;
+  pularParaTrecho();
   updateDayFloat();
   ligarVersoes();
   marcarSensiveis(id);
@@ -1947,6 +1964,24 @@ function realcarSensiveis(vals){
     node.parentNode.replaceChild(frag, node);
   }
   return n;
+}
+
+function pularParaTrecho(){
+  if(!state.jumpMid && !(state.terms && state.terms.length)) return;
+  let alvo = state.jumpMid
+    ? threadEl.querySelector('.msg[data-mid="' + state.jumpMid + '"]')
+    : null;
+  if(!alvo) alvo = threadEl.querySelector('span.hl');        // fallback: first highlight
+  if(!alvo) return;
+  const msg = alvo.closest('.msg') || alvo;
+  // if the match lives inside a collapsed block, open it first
+  msg.querySelectorAll('details').forEach(d => { d.open = true; });
+  msg.scrollIntoView({block: 'center'});
+  const marca = msg.querySelector('span.hl');
+  if(marca) marca.scrollIntoView({block: 'center', inline: 'nearest'});
+  msg.classList.add('flash');
+  setTimeout(() => msg.classList.remove('flash'), 1900);
+  state.jumpMid = null;
 }
 
 function ligarCopiarCodigo(){

@@ -165,7 +165,7 @@ def t_search(args, scope):
     try:
         rows = con.execute(f"""
             SELECT c.id, c.title, c.account, c.create_time, c.update_time, c.n_msg,
-                   COUNT(*) AS hits
+                   COUNT(*) AS hits, MIN(msg_fts.msg_id) AS message_id
             FROM msg_fts JOIN conv c ON c.id = msg_fts.conv_id
             WHERE msg_fts MATCH ?{extra_sql}
             GROUP BY c.id ORDER BY hits DESC, c.update_time DESC LIMIT ?""",
@@ -178,7 +178,8 @@ def t_search(args, scope):
                 (fq, r["id"])).fetchone()
             items.append({"id": r["id"], "title": r["title"], "account": r["account"],
                           "updated": r["update_time"], "messages": r["n_msg"],
-                          "matches": r["hits"], "snippet": clean(snip["s"] if snip else "")})
+                          "matches": r["hits"], "message_id": r["message_id"],
+                          "snippet": clean(snip["s"] if snip else "")})
         return {"total": len(items), "items": items}
     finally:
         con.close()

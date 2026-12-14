@@ -54,12 +54,12 @@ def api_list(params):
         acc_cond = " AND COALESCE(cv.account,'') = ?" if account else ""
         acc_args = (account,) if account else ()
         rows = c.execute(f"""
-            SELECT conv_id, score, snip, hits FROM (
-              SELECT conv_id, score, snip,
+            SELECT conv_id, score, snip, hits, hit_msg FROM (
+              SELECT conv_id, msg_id AS hit_msg, score, snip,
                      COUNT(*) OVER (PARTITION BY conv_id) AS hits,
                      ROW_NUMBER() OVER (PARTITION BY conv_id ORDER BY score) AS rn
               FROM (
-                SELECT conv_id, bm25(msg_fts) AS score,
+                SELECT conv_id, msg_id, bm25(msg_fts) AS score,
                        snippet(msg_fts, 0, char(1), char(2), ' … ', 30) AS snip
                 FROM msg_fts WHERE msg_fts MATCH ?
               )
@@ -79,7 +79,8 @@ def api_list(params):
                 continue
             items.append({"id": m["id"], "title": m["title"], "create": m["create_time"],
                           "update": m["update_time"], "n_msg": m["n_msg"], "n_user": m["n_user"],
-                          "snippet": r["snip"], "hits": r["hits"]})
+                          "snippet": r["snip"], "hits": r["hits"],
+                          "hit_msg": r["hit_msg"]})
         total = c.execute(
             "SELECT COUNT(DISTINCT m.conv_id) FROM msg_fts m JOIN conv cv ON cv.id = m.conv_id "
             "WHERE m.msg_fts MATCH ?" + (" AND COALESCE(cv.account,'') = ?" if account else ""),
