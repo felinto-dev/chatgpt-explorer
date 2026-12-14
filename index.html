@@ -501,7 +501,17 @@ input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
 .tg input{width:15px;height:15px;accent-color:var(--accent)}
 #showpii{accent-color:#eab308}
 
-.more{position:relative;margin-left:auto;width:fit-content;order:1}
+.mcount{order:1;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 8px;
+  border-radius:999px;background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.35);
+  color:#ffdf9e;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mcount[hidden]{display:none}
+.mcount b{font-weight:700;color:#fff1cc}
+.mcount .msep{opacity:.5;margin-right:-3px}
+.mcount button{background:transparent;border:0;color:#ffdf9e;font:inherit;font-size:12px;
+  line-height:1;padding:4px 5px;border-radius:7px;cursor:pointer}
+.mcount button:hover{background:rgba(234,179,8,.22);color:#fff}
+.mcount button:disabled{opacity:.35;cursor:default}
+.more{position:relative;margin-left:auto;width:fit-content;display:block}
 .more > summary{list-style:none;width:30px;height:30px;border-radius:999px;display:flex;
   align-items:center;justify-content:center;color:var(--dim);cursor:pointer;font-size:15px;
   border:1px solid var(--line);background:transparent;user-select:none}
@@ -632,6 +642,7 @@ input[type=search]:focus{border-color:rgba(122,162,255,.55);background:#1c232d;
   background:rgba(234,179,8,.06);transition:background .3s,box-shadow .3s}
 .msg.user.flash .body{background:var(--user)}
 .msg .body span.hl{background:rgba(234,179,8,.30);color:#ffe6a6;border-radius:3px;padding:0 2px}
+.msg .body span.hl.cur{background:#eab308;color:#1b1400;box-shadow:0 0 0 2px rgba(234,179,8,.35)}
 
 mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:0 2px;
   box-shadow:inset 0 -1px 0 rgba(234,179,8,.45);cursor:help}
@@ -874,6 +885,11 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
       </div>
       <label class="tg" data-i18n-title="reader.highlightTitle" title="Highlight CPF, e-mail, phone, passwords…"><input type="checkbox" id="showpii" checked=""> <span data-i18n="header.sensitive">sensitive</span></label>
       <button class="cp" id="expmd" data-i18n-title="reader.exportTitle" title="Download this conversation as Markdown" data-i18n="reader.export">export .md</button>
+      <span class="mcount" id="mcount" hidden>
+        <button id="mprev" data-i18n-title="reader.prevMatch" title="Previous match">↑</button>
+        <b id="mpos">1</b><span class="msep">/</span><span id="mtot">0</span>
+        <button id="mnext" data-i18n-title="reader.nextMatch" title="Next match">↓</button>
+      </span>
       <details class="more" id="rmore">
         <summary data-i18n-title="reader.moreTitle" title="more options" aria-label="more options">⋯</summary>
         <div class="moremenu">
@@ -1030,6 +1046,10 @@ Object.assign(I18N.es, {"tools.reasoning":"razonamiento ({n})","tools.sources":"
 Object.assign(I18N.en, {"proxy.title":"Proxy for sync","proxy.subtitle":"one per line, rotated","proxy.ph":"http://user:pass@host:8080\nsocks5://host:1080","proxy.hint":"HTTP, HTTPS or SOCKS5. Rotated round-robin when you list more than one.","proxy.test":"test","proxy.saved":"proxy saved","proxy.testing":"testing through the proxy…","proxy.testOk":"OK · {status} in {ms} ms","proxy.testFail":"failed: {err}","proxy.active":"{n} proxy(ies) configured"});
 Object.assign(I18N.pt, {"proxy.title":"Proxy para sincronizar","proxy.subtitle":"um por linha, alternados","proxy.ph":"http://usuario:senha@host:8080\nsocks5://host:1080","proxy.hint":"HTTP, HTTPS ou SOCKS5. Com mais de um, alterna em rodízio.","proxy.test":"testar","proxy.saved":"proxy salvo","proxy.testing":"testando pelo proxy…","proxy.testOk":"OK · {status} em {ms} ms","proxy.testFail":"falhou: {err}","proxy.active":"{n} proxy(es) configurado(s)"});
 Object.assign(I18N.es, {"proxy.title":"Proxy para sincronizar","proxy.subtitle":"uno por línea, alternados","proxy.ph":"http://usuario:clave@host:8080\nsocks5://host:1080","proxy.hint":"HTTP, HTTPS o SOCKS5. Con más de uno, alterna en turnos.","proxy.test":"probar","proxy.saved":"proxy guardado","proxy.testing":"probando por el proxy…","proxy.testOk":"OK · {status} en {ms} ms","proxy.testFail":"falló: {err}","proxy.active":"{n} proxy(s) configurado(s)"});
+
+Object.assign(I18N.en, {"reader.prevMatch":"Previous match (Shift+F3)","reader.nextMatch":"Next match (F3)"});
+Object.assign(I18N.pt, {"reader.prevMatch":"Correspondência anterior (Shift+F3)","reader.nextMatch":"Próxima correspondência (F3)"});
+Object.assign(I18N.es, {"reader.prevMatch":"Coincidencia anterior (Shift+F3)","reader.nextMatch":"Siguiente coincidencia (F3)"});
 const LANGS = [["en","EN"],["pt","PT"],["es","ES"]];
 let LANG = (localStorage.getItem("ce_lang") || (navigator.language || "en").slice(0,2)).toLowerCase();
 if(!I18N[LANG]) LANG = "en";
@@ -1149,7 +1169,7 @@ hbTimer = setInterval(() => {
 $('#loginbtn').addEventListener('click', doLogin);
 $('#loginpw').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
 const listEl = $('#list'), threadEl = $('#thread');
-let state = { q:'', sort:'updated', offset:0, items:[], total:0, active:null, terms:[], showTools:false, showRaw:false, curConv:null, allMsgs:[], online:false,
+let state = { q:'', sort:'updated', offset:0, items:[], total:0, active:null, terms:[], matches:[], matchIdx:-1, showTools:false, showRaw:false, curConv:null, allMsgs:[], online:false,
               tab:'chats', projects:null, projectId:null,
               accounts:[], account:'' };
 let timer = null, reqSeq = 0;
@@ -1910,6 +1930,7 @@ async function openConv(id, push){
   ligarCopiarCodigo();
   ligarAcoesMensagens();
   threadEl.scrollTop = 0;
+  coletarMatches();
   pularParaTrecho();
   updateDayFloat();
   ligarVersoes();
@@ -1966,22 +1987,69 @@ function realcarSensiveis(vals){
   return n;
 }
 
+function coletarMatches(){
+  state.matches = Array.from(threadEl.querySelectorAll('span.hl'));
+  state.matchIdx = -1;
+  const box = $('#mcount');
+  if(!box) return;
+  if(!state.matches.length){ box.hidden = true; return; }
+  box.hidden = false;
+  $('#mtot').textContent = state.matches.length;
+  atualizarContador();
+}
+
+function atualizarContador(){
+  const box = $('#mcount');
+  if(!box) return;
+  const n = state.matches.length;
+  if(!n){ box.hidden = true; return; }
+  box.hidden = false;
+  $('#mpos').textContent = state.matchIdx >= 0 ? (state.matchIdx + 1) : '–';
+  $('#mtot').textContent = n;
+  const so = n < 2;
+  $('#mprev').disabled = so;
+  $('#mnext').disabled = so;
+}
+
+function irParaMatch(i, flash){
+  const n = state.matches.length;
+  if(!n) return;
+  i = ((i % n) + n) % n;
+  state.matches.forEach(m => m.classList.remove('cur'));
+  const el = state.matches[i];
+  state.matchIdx = i;
+  el.classList.add('cur');
+  const det = el.closest('details');
+  if(det) det.open = true;                 // the match may sit inside a collapsed block
+  el.scrollIntoView({block: 'center', inline: 'nearest'});
+  const msg = el.closest('.msg');
+  if(msg && flash !== false){
+    msg.classList.add('flash');
+    setTimeout(() => msg.classList.remove('flash'), 1500);
+  }
+  atualizarContador();
+  return el;
+}
+
 function pularParaTrecho(){
-  if(!state.jumpMid && !(state.terms && state.terms.length)) return;
-  let alvo = state.jumpMid
-    ? threadEl.querySelector('.msg[data-mid="' + state.jumpMid + '"]')
-    : null;
-  if(!alvo) alvo = threadEl.querySelector('span.hl');        // fallback: first highlight
-  if(!alvo) return;
-  const msg = alvo.closest('.msg') || alvo;
-  // if the match lives inside a collapsed block, open it first
-  msg.querySelectorAll('details').forEach(d => { d.open = true; });
-  msg.scrollIntoView({block: 'center'});
-  const marca = msg.querySelector('span.hl');
-  if(marca) marca.scrollIntoView({block: 'center', inline: 'nearest'});
-  msg.classList.add('flash');
-  setTimeout(() => msg.classList.remove('flash'), 1900);
+  if(!(state.terms && state.terms.length)) return;
+  if(!state.matches.length) return;
+  let idx = 0;
+  if(state.jumpMid){
+    const msg = threadEl.querySelector('.msg[data-mid="' + state.jumpMid + '"]');
+    if(msg){
+      const dentro = state.matches.findIndex(m => msg.contains(m));
+      if(dentro >= 0) idx = dentro;
+    }
+  }
+  irParaMatch(idx);
   state.jumpMid = null;
+}
+
+function ligarContador(){
+  const prev = $('#mprev'), next = $('#mnext');
+  if(prev) prev.onclick = () => irParaMatch(state.matchIdx - 1);
+  if(next) next.onclick = () => irParaMatch(state.matchIdx + 1);
 }
 
 function ligarCopiarCodigo(){
@@ -2553,6 +2621,7 @@ $('#expzip').addEventListener('click', async () => {
 
 $('#accmng').addEventListener('click', () => { mngOpen(); ligarProxy(); });
 $('#mngclose').addEventListener('click', () => $('#mngacc').classList.remove('show'));
+ligarContador();
 $('#mcpcreate').addEventListener('click', async () => {
   const all = $('#mcpall').checked;
   const contas = Array.from(document.querySelectorAll('.mcpacc:checked')).map(c => c.value);
@@ -2736,6 +2805,12 @@ $('#sort').onclick = () => {
 document.addEventListener('keydown', e => {
   if(e.key === '/' && document.activeElement !== $('#q')){ e.preventDefault(); $('#q').focus(); }
   if(e.key === 'Escape'){ $('#q').value=''; state.q=''; $('#q').blur(); loadList(true); }
+  if((e.key === 'F3' || (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey)) && state.matches.length){
+    const dentro = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if(e.key === 'n' && dentro) return;
+    e.preventDefault();
+    irParaMatch(state.matchIdx + (e.shiftKey ? -1 : 1));
+  }
   if(e.key === 'j' || e.key === 'k'){
     if(document.activeElement === $('#q')) return;
     const idx = state.items.findIndex(i => i.id === state.active);

@@ -43,7 +43,8 @@ header. The choice is stored per browser; the server never sees it, and dates fo
 
 - **Full-text search** over every message, with per-conversation snippets and date grouping
   (SQLite FTS5, accent-insensitive, prefix matching). Clicking a result opens the conversation
-  at the matching message — scrolled into view, highlighted, with the term marked in the text.
+  at the matching message — scrolled into view, highlighted, with every occurrence marked and a
+  `↑ 3/40 ↓` counter in the toolbar to walk through them (`F3` / `Shift+F3` also work).
 - **Reader** that renders the whole thread: markdown, tables, code blocks, attachments,
   tool calls, search citations and the model's reasoning blocks.
 - **Projects** from your ChatGPT sidebar, with their conversations and files.
