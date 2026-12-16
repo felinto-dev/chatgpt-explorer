@@ -399,7 +399,7 @@ header .hbtn:hover .pdot{box-shadow:0 0 0 3px rgba(234,179,8,.28)}
 /* ---------- coluna esquerda ---------- */
 .layout{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);flex:1;min-height:0}
 .side{background:var(--panel);border-right:1px solid var(--line);
-  display:flex;flex-direction:column;min-height:0}
+  display:flex;flex-direction:column;min-height:0;overflow-y:auto}
 .tabs{display:flex;gap:4px;padding:12px 12px 8px;border:0}
 .tab{flex:1;border:0;background:transparent;color:var(--dim);font:inherit;font-size:12.5px;
   padding:7px 10px;border-radius:8px;cursor:pointer;transition:.12s}
@@ -488,13 +488,16 @@ input[type=checkbox]:focus-visible{outline:2px solid #7aa2ff;outline-offset:2px}
 .sidefoot .accbar button{background:transparent;border:0;color:var(--faint);font-size:12px;
   padding:7px 8px;border-radius:8px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .sidefoot .accbar button:hover{background:var(--surface);color:var(--fg)}
-#accstat{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--faint);
-  white-space:nowrap;padding-left:2px}
+#accstat{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;font-size:11.5px;
+  color:var(--faint);white-space:nowrap;padding-left:2px}
 #accstat .dot{width:6px;height:6px;border-radius:50%;background:#5a6472;flex:0 0 auto}
 #accstat.ok .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(74,222,128,.14)}
 #accstat.busy .dot{background:var(--warn);animation:pulse 1.2s ease-in-out infinite}
 #accstat.err .dot{background:var(--err)}
 #accstat .bar{width:64px;height:4px;border-radius:3px;background:#2a3340;overflow:hidden}
+#accstat .eta{flex:1 0 100%;padding-left:13px;font-size:10.5px;color:var(--faint);
+  line-height:1.35;margin-top:1px}
+#accstat .eta:empty{display:none}
 #accstat .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .4s}
 
 /* ---------- leitor ---------- */
@@ -895,7 +898,7 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
         <button id="accmng" data-i18n-title="nav.manageTitle" title="Manage the selected account" data-i18n="nav.manage">manage</button>
         <button id="accadd" data-i18n-title="nav.addTitle" title="Add an account" data-i18n="nav.add">+ account</button>
       </div>
-      <span id="accstat"><span class="dot"></span><span class="txt"></span><span class="bar"><i></i></span></span>
+      <span id="accstat"><span class="dot"></span><span class="txt"></span><span class="bar"><i></i></span><span class="eta" id="acceta"></span></span>
     </div>
   </aside>
 
@@ -1077,6 +1080,10 @@ Object.assign(I18N.es, {"reader.prevMatch":"Coincidencia anterior (Shift+F3)","r
 Object.assign(I18N.en, {"nav.deleted":"deleted","nav.deletedTitle":"Show only conversations that were deleted on ChatGPT","list.deleted":"deleted","reader.deletedNote":"Deleted on ChatGPT on {d} — this is the archived copy. Nothing was removed from your disk."});
 Object.assign(I18N.pt, {"nav.deleted":"excluídas","nav.deletedTitle":"Mostrar só conversas que foram excluídas no ChatGPT","list.deleted":"excluída","reader.deletedNote":"Excluída no ChatGPT em {d} — esta é a cópia arquivada. Nada foi apagado do seu disco."});
 Object.assign(I18N.es, {"nav.deleted":"eliminadas","nav.deletedTitle":"Mostrar solo conversaciones eliminadas en ChatGPT","list.deleted":"eliminada","reader.deletedNote":"Eliminada en ChatGPT el {d} — esta es la copia archivada. No se borró nada de tu disco."});
+
+Object.assign(I18N.en, {"sync.running":"syncing {done}/{total}","sync.eta":"~{d} left · ends around {t}","sync.left":"{n} left","sync.expired":"token expired","sync.error":"sync error"});
+Object.assign(I18N.pt, {"sync.running":"sincronizando {done}/{total}","sync.eta":"~{d} restantes · termina ~{t}","sync.left":"faltam {n}","sync.expired":"token expirado","sync.error":"erro no sync"});
+Object.assign(I18N.es, {"sync.running":"sincronizando {done}/{total}","sync.eta":"~{d} restantes · termina ~{t}","sync.left":"faltan {n}","sync.expired":"token caducado","sync.error":"error de sync"});
 const LANGS = [["en","EN"],["pt","PT"],["es","ES"]];
 let LANG = (localStorage.getItem("ce_lang") || (navigator.language || "en").slice(0,2)).toLowerCase();
 if(!I18N[LANG]) LANG = "en";
@@ -2865,6 +2872,29 @@ function currentAccount(){
   try { return state.account || sessionStorage.getItem(ACC_KEY) || ''; } catch(e){ return state.account || ''; }
 }
 
+function duracaoHumana(min){
+  if(min < 1) return t('time.soon');
+  if(min < 60) return t('time.minutesLong', {n: Math.round(min)});
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return m ? (h + ' h ' + m + ' min') : t('time.hoursLong', {n: h});
+}
+
+function etaTexto(a){
+  // conversations/min from the running round (sync_cron writes it); falls back to observed polls
+  let rate = a.rate;
+  if(!rate){
+    const obs = state._rateObs && state._rateObs[a.id];
+    if(obs && obs.done !== a.done) rate = obs.rate;
+  }
+  const rest = (a.total || 0) - (a.done || 0);
+  if(!rate || rate <= 0 || rest <= 0) return '';
+  const min = rest / rate;
+  if(min > 60 * 24) return '';
+  const fim = new Date(Date.now() + min * 60000);
+  const hh = String(fim.getHours()).padStart(2, '0') + ':' + String(fim.getMinutes()).padStart(2, '0');
+  return t('sync.eta', {d: duracaoHumana(min), t: hh});
+}
+
 function renderAccStat(){
   const el = $('#accstat');
   const a = state.accounts.find(x => x.id === currentAccount());
@@ -2874,15 +2904,18 @@ function renderAccStat(){
   const done = a.done != null ? a.done : (a.conversations_local || 0);
   if(a.expired || a.sync_ok === false){
     el.className = 'err';
-    txt.textContent = a.expired ? 'token expirado' : (a.reason || 'erro no sync');
+    txt.textContent = a.expired ? t('sync.expired') : (a.reason || t('sync.error'));
     bar.parentElement.style.display = 'none';
     return;
   }
+  const eta = $('#acceta');
+  if(eta) eta.textContent = '';
   if(a.running){
     el.className = 'busy';
-    txt.textContent = 'sincronizando ' + done + '/' + total;
+    txt.textContent = t('sync.running', {done: done, total: total});
     bar.parentElement.style.display = '';
     bar.style.width = total ? Math.min(100, Math.round(done / total * 100)) + '%' : '0%';
+    if(eta) eta.textContent = etaTexto(a);
     return;
   }
   el.className = 'ok';
@@ -2890,9 +2923,9 @@ function renderAccStat(){
   if(total && done >= total){
     txt.textContent = t('list.conversations', {n: Number(done).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR')}) + ' · ' + t('toast.syncDone');
   } else if(total){
-    txt.textContent = done + '/' + total + ' · faltam ' + (total - done);
+    txt.textContent = done + '/' + total + ' · ' + t('sync.left', {n: (total - done)});
   } else {
-    txt.textContent = done + ' conversas';
+    txt.textContent = t('list.conversations', {n: done});
   }
 }
 
@@ -2903,6 +2936,18 @@ async function refreshAccountsQuietly(){
     if(!d.items) return;
     const antes = {};
     (state.accounts || []).forEach(a => antes[a.id] = a.conversations_local);
+    // observed rate fallback: remember (done, time) for accounts that are syncing
+    if(!state._rateObs) state._rateObs = {};
+    const agora = Date.now();
+    d.items.forEach(a => {
+      if(!a.running || a.done == null) return;
+      const o = state._rateObs[a.id];
+      if(o && a.done > o.done && agora > o.t){
+        state._rateObs[a.id] = {done: a.done, t: agora, rate: (a.done - o.done) / ((agora - o.t) / 60000)};
+      } else if(!o || a.done < o.done){
+        state._rateObs[a.id] = {done: a.done, t: agora, rate: o ? o.rate : 0};
+      }
+    });
     state.accounts = d.items;
     renderAccStat();
     if($('#mngacc') && $('#mngacc').classList.contains('show')) mngOpen(true);

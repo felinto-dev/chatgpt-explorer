@@ -142,6 +142,10 @@ Conversations live in the named volume `<app>-data`; the image itself has no dat
 
 ## Deleted conversations
 
+While a round is running the sidebar footer shows `syncing 1104/1158` plus a progress bar and
+an estimate — how long is left and the clock time it should finish, in the browser's timezone.
+The rate is conversations per minute measured in the current round.
+
 Downloads become visible while a round is still running: after every five conversations the
 index is refreshed and the open UI reloads its list on the next poll (5 s), as long as you are
 not typing in the filter. Rounds are time-boxed, so a large backlog is processed in chunks.

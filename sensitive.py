@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Sensitive-data scan over the local archive.
 
-Lê só o índice SQLite. Grava os achados numa tabela `pii` do mesmo DB, para a
-interface listar e para a exportação poder ocultar o que o usuário escolher.
-Nada é mascarado na leitura: a interface mostra o valor, destacado.
+Reads only the SQLite index. Writes its findings into a `pii` table in the same
+database, so the UI can list them and the export can hide what the user chooses.
+Nothing is masked while reading: the interface shows the value, highlighted.
 """
 import re
 import sqlite3
 import sys
 import unicodedata
+from pathlib import Path
 
-BASE_DB = "chatgpt.db"
+# absolute: the sync cron may be started from any working directory
+BASE_DB = str(Path(__file__).resolve().parent / "chatgpt.db")
 
 KINDS = {
     "cpf": "CPF",

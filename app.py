@@ -802,6 +802,7 @@ def api_accounts(params=None):
         a2["running"] = bool(s.get("running")) and (time.time() - started) < 900
         a2["done"] = s.get("done")
         a2["total"] = s.get("total")
+        a2["rate"] = s.get("rate")
         a2["started_at"] = s.get("started_at")
         # total known from the server index, even before the first round
         try:

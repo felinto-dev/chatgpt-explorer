@@ -48,7 +48,7 @@ def reindex(account_id, motivo=""):
         log(f"[{account_id[:8]}] índice falhou: {type(e).__name__}: {e}")
 
 
-def write_state(account_id, ok, reason="", running=False, done=None, total=None):
+def write_state(account_id, ok, reason="", running=False, done=None, total=None, rate=None):
     st = read_state()
     entry = {
         "ok": ok,
@@ -56,11 +56,15 @@ def write_state(account_id, ok, reason="", running=False, done=None, total=None)
         "checked_at": int(time.time()),
         "running": bool(running),
         "conversations": len(list(accounts.raw_dir(account_id).glob("*.json"))),
+        # conversations per minute observed in this round (drives the ETA in the UI)
+        "rate": rate,
     }
     prev = st["accounts"].get(account_id, {})
     # keeps the progress already known when the writer does not report it
     entry["done"] = done if done is not None else prev.get("done")
     entry["total"] = total if total is not None else prev.get("total")
+    if rate is None:
+        entry["rate"] = prev.get("rate") if running else None
     if running:
         entry["started_at"] = st["accounts"].get(account_id, {}).get("started_at") or int(time.time())
     st["accounts"][account_id] = entry
@@ -267,7 +271,9 @@ def sync_account(acc):
                     tmp.rename(rawdir / f"{cid}.json")
                     ok += 1
                     baixadas.append(cid)
-                    write_state(aid, True, running=True, done=len(have) + ok, total=total_alvo)
+                    decorrido = max((time.time() - t0) / 60.0, 1e-6)
+                    write_state(aid, True, running=True, done=len(have) + ok,
+                                total=total_alvo, rate=round(ok / decorrido, 3))
                     if ok % 5 == 0:
                         reindex(aid, "parcial")     # make them visible in the UI right away
                     break
@@ -361,6 +367,7 @@ def _lock_release():
 
 
 def main():
+    os.chdir(BASE)          # relative paths in helper scripts must not depend on the caller's cwd
     if not _lock_acquire():
         log("rodada anterior ainda em andamento — pulando")
         return
