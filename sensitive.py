@@ -195,7 +195,7 @@ def garantir_tabela(c):
 
 
 def varrer(account=None, db=BASE_DB, progresso=True):
-    c = sqlite3.connect(db)
+    c = sqlite3.connect(db, timeout=30)
     c.row_factory = sqlite3.Row
     try:
         garantir_tabela(c)

@@ -35,6 +35,19 @@ def read_state():
     return st
 
 
+def reindex(account_id, motivo=""):
+    """Incremental index pass: only new raw files are read. Safe mid-round."""
+    import subprocess
+    here = pathlib.Path(__file__).resolve().parent
+    try:
+        rc = subprocess.run([sys.executable, str(here / "build_index.py")],
+                            capture_output=True, text=True, timeout=600)
+        tail = (rc.stdout or rc.stderr or "").strip().splitlines()[-1:] or [""]
+        log(f"[{account_id[:8]}] índice{' (' + motivo + ')' if motivo else ''}: {tail[0]}")
+    except Exception as e:
+        log(f"[{account_id[:8]}] índice falhou: {type(e).__name__}: {e}")
+
+
 def write_state(account_id, ok, reason="", running=False, done=None, total=None):
     st = read_state()
     entry = {
@@ -254,8 +267,9 @@ def sync_account(acc):
                     tmp.rename(rawdir / f"{cid}.json")
                     ok += 1
                     baixadas.append(cid)
-                    if ok % 5 == 0:      # progresso ao vivo a cada 5 conversas
-                        write_state(aid, True, running=True, done=len(have) + ok, total=total_alvo)
+                    write_state(aid, True, running=True, done=len(have) + ok, total=total_alvo)
+                    if ok % 5 == 0:
+                        reindex(aid, "parcial")     # make them visible in the UI right away
                     break
                 except urllib.error.HTTPError as e:
                     if e.code == 429:
@@ -283,12 +297,7 @@ def sync_account(acc):
     log(f"[{aid[:8]}] +{ok} baixadas, faltam {max(0, len(todo) - ok)}")
     if ok:
         drop_from_index([c for c in baixadas if c in alterados])
-        import subprocess
-        here = pathlib.Path(__file__).resolve().parent
-        rc = subprocess.run([sys.executable, str(here / "build_index.py")],
-                            capture_output=True, text=True, timeout=900)
-        tail = (rc.stdout or rc.stderr or "").strip().splitlines()[-1:] or [""]
-        log(f"[{aid[:8]}] indice: {tail[0]}")
+        reindex(aid)
         write_state(aid, True)
 
     # alternative branches (regenerations/edits), when a new conversation arrives
@@ -307,7 +316,7 @@ def sync_account(acc):
             rs = sensitive.varrer(aid)
             log(f"[{aid[:8]}] sensíveis: {rs['total']} achados em {rs['conversas']} conversas")
         except Exception as e:
-            log(f"[{aid[:8]}] sensíveis falhou: {type(e).__name__}")
+            log(f"[{aid[:8]}] sensíveis falhou: {type(e).__name__}: {e}")
 
     # indirect-reference scan, when the archive grows
     marker = BASE / "indirect_scan.done"

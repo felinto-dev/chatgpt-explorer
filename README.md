@@ -142,6 +142,10 @@ Conversations live in the named volume `<app>-data`; the image itself has no dat
 
 ## Deleted conversations
 
+Downloads become visible while a round is still running: after every five conversations the
+index is refreshed and the open UI reloads its list on the next poll (5 s), as long as you are
+not typing in the filter. Rounds are time-boxed, so a large backlog is processed in chunks.
+
 The sync only ever adds. When a conversation that used to be listed is no longer returned by
 `/backend-api/conversations`, the payload stays on disk and the app records it in
 `conv_state(conv_id, deleted_at, seen_at)`:

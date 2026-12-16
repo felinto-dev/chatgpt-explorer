@@ -2901,9 +2901,18 @@ async function refreshAccountsQuietly(){
   try{
     const d = await (await fetch('/api/accounts')).json();
     if(!d.items) return;
+    const antes = {};
+    (state.accounts || []).forEach(a => antes[a.id] = a.conversations_local);
     state.accounts = d.items;
     renderAccStat();
     if($('#mngacc') && $('#mngacc').classList.contains('show')) mngOpen(true);
+    // a sync round is downloading: refresh the list as conversations land
+    const cur = state.accounts.find(a => a.id === state.account);
+    const mudou = cur && antes[cur.id] != null && cur.conversations_local !== antes[cur.id];
+    if(mudou && state.tab === 'chats' && !state.q &&
+       document.activeElement !== $('#q') && !document.hidden){
+      loadList(true);
+    }
   }catch(e){}
 }
 

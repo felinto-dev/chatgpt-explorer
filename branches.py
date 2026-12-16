@@ -59,7 +59,7 @@ def grupos(payload):
 
 
 def varrer(account=None, db=DB, progresso=True):
-    con = sqlite3.connect(db)
+    con = sqlite3.connect(db, timeout=30)
     try:
         garantir(con)
         if account:
