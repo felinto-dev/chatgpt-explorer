@@ -228,6 +228,14 @@ def sync_account(acc):
             return
         raise
 
+    # profile memories: snapshot items + summary (summary regenerates only when the source changes)
+    try:
+        import memories
+        r = memories.sync(aid, h)
+        log(f"[{aid[:8]}] memórias: {r.get('items')} itens")
+    except Exception as e:
+        log(f"[{aid[:8]}] memórias falhou: {type(e).__name__}: {e}")
+
     idx = index_file(aid)
     if not idx.exists():
         # first round for this account: build the full list

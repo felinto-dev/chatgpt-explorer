@@ -831,6 +831,41 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
   color:var(--dim) !important;border-radius:999px !important;padding:6px 12px !important;
   font-size:11.5px !important}
 
+/* profile memories panel */
+#memmod{position:fixed;inset:0;background:rgba(8,10,13,.9);display:none;align-items:center;
+  justify-content:center;z-index:216;padding:24px}
+#memmod.show{display:flex}
+#memmod .pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:22px 24px;width:820px;max-width:96vw;max-height:90vh;display:flex;flex-direction:column}
+#memmod .mbody{overflow:auto;flex:1 1 auto;min-height:0;padding-right:6px}
+#memmod .memh{display:flex;align-items:center;gap:8px;font-size:10px;text-transform:uppercase;
+  letter-spacing:.7px;color:var(--faint);margin:16px 0 8px;font-weight:600}
+#memmod .memsel{background:var(--surface);border:1px solid var(--line);color:var(--dim);
+  border-radius:999px;padding:4px 10px;font-size:11px}
+#memmod .memsec{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  padding:12px 14px;margin-bottom:8px}
+#memmod .memsec h4{margin:0 0 5px;font-size:12.5px;color:#dbe3ee;font-weight:600}
+#memmod .memsec p{margin:0;font-size:12.5px;line-height:1.6;color:var(--dim)}
+#memmod .memsec.dif{border-color:rgba(234,179,8,.4)}
+#memmod .memsec .tagd{font-size:9.5px;color:#ffd98a;text-transform:uppercase;
+  letter-spacing:.5px;margin-left:6px}
+#memmod .mev{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--dim)}
+#memmod .mev:last-child{border-bottom:0}
+#memmod .mev .mt{flex:0 0 136px;color:var(--faint);font-size:10.5px;padding-top:1px;white-space:nowrap}
+#memmod .mev .mk{flex:0 0 16px;font-weight:700}
+#memmod .mev .mk.a{color:#7fd88f}
+#memmod .mev .mk.r{color:#e08b8b}
+#memmod .mev .mk.c{color:#ffd98a}
+#memmod .mev .mk.s{color:#7aa2ff}
+#memmod .mev .mx{flex:1;min-width:0;line-height:1.5;color:#c9d2dd}
+#memmod .mev .mx .old{color:var(--faint);text-decoration:line-through}
+#memmod .mitem{padding:7px 2px;border-bottom:1px solid var(--line);font-size:12.5px;
+  color:#c9d2dd;line-height:1.5}
+#memmod .mitem:last-child{border-bottom:0}
+#memmod .mitem.off{color:var(--faint);text-decoration:line-through}
+#memmod .mitem .md{color:var(--faint);font-size:10.5px;margin-top:2px;text-decoration:none}
+
 /* projects */
 .phead{padding:18px 22px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
 .phead h2{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.01em}
@@ -869,6 +904,8 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
   <span class="stats" id="stats" data-i18n="header.loading">loading…</span>
   <button id="piibtn" class="hbtn" data-i18n-title="header.sensitiveTitle"
           title="Sensitive data: scan and review (alt+s)"><span class="pdot"></span><span data-i18n="header.sensitive">sensitive</span></button>
+  <button id="membtn" class="hbtn" data-i18n-title="mem.headerTitle"
+          title="Profile memories: ChatGPT&#39;s about-you summary and items"><span data-i18n="mem.header">memories</span></button>
   <span class="ro"><span class="dot"></span><span data-i18n="header.readonly">read-only</span></span>
   <select id="lang" class="lang" aria-label="Language"></select>
 </header>
@@ -1021,6 +1058,27 @@ mark.pii{background:rgba(234,179,8,.16);color:#ffd98a;border-radius:4px;padding:
   </div>
 </div>
 
+<div id="memmod">
+  <div class="pcard" id="mem">
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0;font-size:15px" data-i18n="mem.title">Profile memories</h3>
+      <span id="memmeta" class="sub" style="margin:0"></span>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="memclose" data-i18n="common.close">close</button>
+    </div>
+    <p id="memsub" class="sub" data-i18n="mem.subtitle">ChatGPT&#39;s memory of your profile: the “about you” summary and the memory items, archived locally with every change.</p>
+    <div class="mbody" id="memmain">
+      <div class="memh"><span data-i18n="mem.summary">Profile summary</span>
+        <select id="memver" class="memsel"></select></div>
+      <div id="memsum"></div>
+      <div class="memh"><span data-i18n="mem.history">Changes over time</span></div>
+      <div id="memhist"></div>
+      <div class="memh"><span id="memitemsh"></span></div>
+      <div id="memitems"></div>
+    </div>
+  </div>
+</div>
+
 <div id="addacc">
   <div class="acard">
     <h3 data-i18n="add.title">Add account</h3>
@@ -1081,8 +1139,11 @@ Object.assign(I18N.en, {"nav.deleted":"deleted","nav.deletedTitle":"Show only co
 Object.assign(I18N.pt, {"nav.deleted":"excluídas","nav.deletedTitle":"Mostrar só conversas que foram excluídas no ChatGPT","list.deleted":"excluída","reader.deletedNote":"Excluída no ChatGPT em {d} — esta é a cópia arquivada. Nada foi apagado do seu disco."});
 Object.assign(I18N.es, {"nav.deleted":"eliminadas","nav.deletedTitle":"Mostrar solo conversaciones eliminadas en ChatGPT","list.deleted":"eliminada","reader.deletedNote":"Eliminada en ChatGPT el {d} — esta es la copia archivada. No se borró nada de tu disco."});
 
+Object.assign(I18N.en, {"mem.title": "Profile memories", "mem.header": "memories", "mem.headerTitle": "Profile memories: ChatGPT's about-you summary and items (alt+m)", "mem.chip": "❖ memories", "mem.subtitle": "ChatGPT's memory of your profile: the “about you” summary and the memory items, archived locally with every change.", "mem.summary": "Profile summary", "mem.current": "current", "mem.versionN": "version {n}", "mem.empty": "No memory archived yet for this account.", "mem.emptyHint": "The next sync with a valid token downloads the summary and items. The history stays on disk even if the token is revoked.", "mem.history": "Changes over time", "mem.noHistory": "No changes recorded yet.", "mem.items": "Memory items ({n})", "mem.noItems": "No memory items archived yet.", "mem.added": "added", "mem.removed": "removed", "mem.changed": "changed", "mem.summaryVersion": "summary regenerated", "mem.sameContent": "same content", "mem.kind_added": "new section", "mem.kind_changed": "changed", "mem.kind_removed": "removed section", "mem.changedTag": "changed in this version", "mem.seenSince": "seen since {d}", "mem.removedOn": "removed on {d}", "mem.sync": "last checked {d}", "mem.syncFail": "last check failed {d}", "mem.never": "never synced", "mem.loading": "loading…"});
 Object.assign(I18N.en, {"sync.running":"syncing {done}/{total}","sync.eta":"~{d} left · ends around {t}","sync.left":"{n} left","sync.expired":"token expired","sync.error":"sync error"});
+Object.assign(I18N.pt, {"mem.title": "Memórias do perfil", "mem.header": "memórias", "mem.headerTitle": "Memórias do perfil: resumo “sobre você” e itens de memória do ChatGPT (alt+m)", "mem.chip": "❖ memórias", "mem.subtitle": "A memória que o ChatGPT tem do seu perfil: o resumo “sobre você” e os itens de memória, arquivados localmente com cada mudança.", "mem.summary": "Resumo do perfil", "mem.current": "atual", "mem.versionN": "versão {n}", "mem.empty": "Nenhuma memória arquivada ainda para esta conta.", "mem.emptyHint": "A próxima sincronização com token válido baixa o resumo e os itens. O histórico fica no disco mesmo que o token seja revogado.", "mem.history": "Mudanças ao longo do tempo", "mem.noHistory": "Nenhuma mudança registrada ainda.", "mem.items": "Itens de memória ({n})", "mem.noItems": "Nenhum item de memória arquivado ainda.", "mem.added": "adicionado", "mem.removed": "removido", "mem.changed": "alterado", "mem.summaryVersion": "resumo regerado", "mem.sameContent": "mesmo conteúdo", "mem.kind_added": "seção nova", "mem.kind_changed": "alterada", "mem.kind_removed": "seção removida", "mem.changedTag": "mudou nesta versão", "mem.seenSince": "visto desde {d}", "mem.removedOn": "removido em {d}", "mem.sync": "última checagem {d}", "mem.syncFail": "última checagem falhou {d}", "mem.never": "nunca sincronizado", "mem.loading": "carregando…"});
 Object.assign(I18N.pt, {"sync.running":"sincronizando {done}/{total}","sync.eta":"~{d} restantes · termina ~{t}","sync.left":"faltam {n}","sync.expired":"token expirado","sync.error":"erro no sync"});
+Object.assign(I18N.es, {"mem.title": "Memorias del perfil", "mem.header": "memorias", "mem.headerTitle": "Memorias del perfil: resumen “sobre ti” e ítems de memoria de ChatGPT (alt+m)", "mem.chip": "❖ memorias", "mem.subtitle": "La memoria que ChatGPT tiene de tu perfil: el resumen “sobre ti” y los ítems de memoria, archivados localmente con cada cambio.", "mem.summary": "Resumen del perfil", "mem.current": "actual", "mem.versionN": "versión {n}", "mem.empty": "Aún no hay memoria archivada para esta cuenta.", "mem.emptyHint": "La próxima sincronización con token válido descarga el resumen y los ítems. El historial queda en disco aunque el token se revoque.", "mem.history": "Cambios a lo largo del tiempo", "mem.noHistory": "Aún no hay cambios registrados.", "mem.items": "Ítems de memoria ({n})", "mem.noItems": "Aún no hay ítems de memoria archivados.", "mem.added": "añadido", "mem.removed": "eliminado", "mem.changed": "cambiado", "mem.summaryVersion": "resumen regenerado", "mem.sameContent": "mismo contenido", "mem.kind_added": "sección nueva", "mem.kind_changed": "cambiada", "mem.kind_removed": "sección eliminada", "mem.changedTag": "cambió en esta versión", "mem.seenSince": "visto desde {d}", "mem.removedOn": "eliminado el {d}", "mem.sync": "última comprobación {d}", "mem.syncFail": "última comprobación falló {d}", "mem.never": "nunca sincronizado", "mem.loading": "cargando…"});
 Object.assign(I18N.es, {"sync.running":"sincronizando {done}/{total}","sync.eta":"~{d} restantes · termina ~{t}","sync.left":"faltan {n}","sync.expired":"token caducado","sync.error":"error de sync"});
 const LANGS = [["en","EN"],["pt","PT"],["es","ES"]];
 let LANG = (localStorage.getItem("ce_lang") || (navigator.language || "en").slice(0,2)).toLowerCase();
@@ -1603,6 +1664,7 @@ function telaBoasVindas(){
       '<div class="wsec"><span>' + esc(t('welcome.explore')) + '</span></div>' +
       '<div class="wfooter">' +
         '<button class="wchip" data-go="pii">' + esc(t('welcome.chipPii')) + '</button>' +
+        '<button class="wchip" data-go="memories">' + esc(t('welcome.chipMem')) + '</button>' +
         '<button class="wchip" data-go="projects">' + esc(t('welcome.chipProjects')) + '</button>' +
         '<button class="wchip" data-go="export">' + esc(t('welcome.chipExport')) + '</button>' +
       '</div>' +
@@ -1629,6 +1691,7 @@ function telaBoasVindas(){
   threadEl.querySelectorAll('[data-go]').forEach(c => c.onclick = () => {
     const go = c.dataset.go;
     if(go === 'pii' || go === 'export') abrirPii();
+    else if(go === 'memories') abrirMemorias();
     else if(go === 'projects') setTab('projects');
     else { state.q = ''; $('#q').value = ''; state.sort = 'updated'; loadList(true); }
   });
@@ -2151,6 +2214,100 @@ async function abrirPii(){
   carregarPii();
 }
 
+/* ---------- profile memories (about-you summary + items) ---------- */
+const memState = {data:null, ver:''};
+
+function memDate(sec){
+  if(!sec) return '';
+  const d = new Date(sec * 1000);
+  const loc = LANG === 'en' ? 'en-US' : (LANG === 'es' ? 'es-ES' : 'pt-BR');
+  return isNaN(d) ? '' : d.toLocaleString(loc, {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+}
+
+function memSecsHtml(sections, changed){
+  return (sections || []).map(x => '<div class="memsec' + (changed && changed.includes(x.id) ? ' dif' : '') + '">' +
+    '<h4>' + esc(x.title || x.id) +
+      (changed && changed.includes(x.id) ? '<span class="tagd">' + esc(t('mem.changedTag')) + '</span>' : '') + '</h4>' +
+    '<p>' + esc(x.description || '') + '</p></div>').join('');
+}
+
+async function abrirMemorias(){
+  $('#memmod').classList.add('show');
+  $('#memsum').innerHTML = '<div class="memsec"><p>' + esc(t('mem.loading')) + '</p></div>';
+  let d = {};
+  try{ d = await (await fetch(accUrl('/api/memories'))).json(); }catch(e){ d = {error:String(e)}; }
+  memState.data = d; memState.ver = '';
+  await renderMemorias();
+}
+
+async function renderMemorias(){
+  const d = memState.data || {};
+  if(d.error){
+    $('#memsum').innerHTML = '<div class="memsec"><p>' + esc(d.error) + '</p></div>';
+    $('#memhist').innerHTML = ''; $('#memitems').innerHTML = ''; $('#memitemsh').textContent = '';
+    return;
+  }
+  const sum = d.summary, vs = d.versions || [];
+  const ls = d.last_sync;
+  $('#memmeta').textContent = ls && ls.checked_at
+    ? (ls.ok ? t('mem.sync', {d: memDate(ls.checked_at)}) : t('mem.syncFail', {d: memDate(ls.checked_at)}))
+    : t('mem.never');
+
+  const sel = $('#memver');
+  sel.innerHTML = vs.map((v, i) => '<option value="' + esc(v.checksum) + '">' +
+    (i === 0 ? t('mem.current') : t('mem.versionN', {n: vs.length - i})) + ' · ' +
+    esc(String(v.generated_at || '').slice(0, 10)) + '</option>').join('');
+  sel.style.display = vs.length > 1 ? '' : 'none';
+  sel.value = memState.ver || (vs[0] && vs[0].checksum) || '';
+  sel.onchange = () => { memState.ver = sel.value; renderMemorias(); };
+
+  if(!sum){
+    $('#memsum').innerHTML = '<div class="memsec"><p>' + esc(t('mem.empty')) + '</p>' +
+      '<p style="margin-top:6px;color:var(--faint)">' + esc(t('mem.emptyHint')) + '</p></div>';
+  } else if(!memState.ver || memState.ver === sum.checksum){
+    const ch = ((vs[0] && vs[0].changes) || []).filter(x => x.kind === 'changed').map(x => x.id);
+    $('#memsum').innerHTML = memSecsHtml(sum.sections, ch);
+  } else {
+    try{
+      const v = await (await fetch(accUrl('/api/memories/version?checksum=' + encodeURIComponent(memState.ver)))).json();
+      const ch = (v.newer_changes || v.changes || []).filter(x => x.kind === 'changed').map(x => x.id);
+      $('#memsum').innerHTML = memSecsHtml(v.sections, ch);
+    }catch(e){
+      $('#memsum').innerHTML = '<div class="memsec"><p>' + esc(String(e)) + '</p></div>';
+    }
+  }
+
+  const evs = d.events || [];
+  $('#memhist').innerHTML = evs.length ? evs.slice(0, 200).map(e => {
+    const ic = ({added:'+', removed:'−', changed:'~', summary:'◆'})[e.kind] || '·';
+    const cl = ({added:'a', removed:'r', changed:'c', summary:'s'})[e.kind] || '';
+    let body;
+    if(e.kind === 'summary'){
+      const chs = e.changes || [];
+      body = '<b>' + esc(t('mem.summaryVersion')) + '</b>' +
+        (chs.length ? ' — ' + chs.map(x => esc(x.title || x.id) + ' <span style="color:var(--faint)">(' +
+            esc(t('mem.kind_' + x.kind)) + ')</span>').join(', ')
+          : ' — ' + esc(t('mem.sameContent')));
+    } else if(e.kind === 'changed'){
+      body = esc(t('mem.changed')) + ': <span class="old">' + esc(String(e.prev || '').slice(0, 90)) +
+        '</span> → ' + esc(e.text || '');
+    } else {
+      body = esc(t('mem.' + e.kind)) + ': ' + esc(e.text || '');
+    }
+    return '<div class="mev"><span class="mt">' + esc(memDate(e.ts)) + '</span>' +
+      '<span class="mk ' + cl + '">' + ic + '</span><div class="mx">' + body + '</div></div>';
+  }).join('') : '<div class="memsec"><p>' + esc(t('mem.noHistory')) + '</p></div>';
+
+  const items = d.items || [];
+  $('#memitemsh').textContent = t('mem.items', {n: items.length});
+  $('#memitems').innerHTML = items.length ? items.map(it =>
+    '<div class="mitem' + (it.removed_at ? ' off' : '') + '">' + esc(it.content) +
+      '<div class="md">' + esc((it.removed_at ? t('mem.removedOn', {d: memDate(it.removed_at)})
+                                              : t('mem.seenSince', {d: memDate(it.first_seen)})) +
+        (it.conversation_id ? ' · ' + it.conversation_id : '')) + '</div></div>').join('')
+    : '<div class="memsec"><p>' + esc(t('mem.noItems')) + '</p></div>';
+}
+
 async function carregarPii(){
   const cv = $('#piiconv');
   if(cv){ cv.disabled = !state.curConv; cv.title = state.curConv
@@ -2362,6 +2519,8 @@ $('#showtools').onchange = e => { state.showTools = e.target.checked; if(state.a
 $('#showpii').onchange = e => { if(state.active) openConv(state.active); };
 $('#piibtn').onclick = () => abrirPii();
 $('#piiclose').onclick = () => $('#piimod').classList.remove('show');
+$('#membtn').onclick = () => abrirMemorias();
+$('#memclose').onclick = () => $('#memmod').classList.remove('show');
 $('#piimodo').onclick = () => {
   piiState.modo = piiState.modo === 'grupos' ? 'flat' : 'grupos';
   piiState.abertos.clear();
@@ -2378,6 +2537,7 @@ $('#piiconv').onclick = () => exportarComRedacao('conv');
 $('#piizip').onclick = () => exportarComRedacao('zip');
 document.addEventListener('keydown', e => {
   if(e.altKey && (e.key === 's' || e.key === 'S')){ e.preventDefault(); abrirPii(); }
+  if(e.altKey && (e.key === 'm' || e.key === 'M')){ e.preventDefault(); abrirMemorias(); }
   if(e.key === 'Escape') $('#piimod').classList.remove('show');
 });
 $('#accsel').addEventListener('change', async e => {

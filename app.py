@@ -840,11 +840,30 @@ def api_status(params=None):
     }
 
 
+def _api_memories(params):
+    aid = (params.get("account") or "").strip()
+    if not aid:
+        return {"error": "account missing"}
+    import memories
+    return memories.snapshot(aid)
+
+
+def _api_memories_version(params):
+    aid = (params.get("account") or "").strip()
+    ck = (params.get("checksum") or "").strip()
+    if not aid or not ck:
+        return {"error": "parameters missing"}
+    import memories
+    v = memories.version(aid, ck)
+    return v or {"error": "version not found"}
+
+
 ROUTES = {"/api/accounts": api_accounts, "/api/mcp/keys": api_mcp_keys,
           "/api/account/proxy": api_proxy_get, "/api/status": api_status, "/api/list": api_list,
           "/api/conversation": api_conv, "/api/stats": api_stats,
           "/api/files": api_files, "/api/files/stats": api_files_stats,
           "/api/online": api_online, "/api/fetch": api_fetch, "/api/projects": api_projects,
+          "/api/memories": lambda p: _api_memories(p), "/api/memories/version": _api_memories_version,
           "/api/touch": lambda params=None: {"ok": True}}
 
 
