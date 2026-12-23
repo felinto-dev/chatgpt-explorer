@@ -5,6 +5,7 @@ Somente GET. O token nunca é gravado aqui — vem de accounts.get_token().
 Os binários ficam em files/<account_id>/<file_id>.<ext>.
 """
 import json
+import mimetypes
 import pathlib
 import time
 import urllib.error
@@ -249,8 +250,28 @@ def local_file(account_id, file_id):
     e = load_manifest(account_id).get(file_id) or {}
     if not e.get("local"):
         return None
-    p = files_dir(account_id) / (e.get("file") or "")
-    return p if p.exists() else None
+    d = files_dir(account_id)
+    nome = e.get("file") or ""
+    p = d / nome if nome else None
+    if p is not None and p.is_file():
+        return p
+    # older manifest entries have local=true but no `file`: fall back to <file_id>.*
+    prefix = file_id + "."
+    for cand in d.iterdir():
+        if cand.name.startswith(prefix) and cand.is_file():
+            return cand
+    return None
+
+
+# mimetypes.guess_type returns a couple of aliases browsers dislike in <audio>
+_MIME_ALIAS = {"audio/x-wav": "audio/wav", "audio/wave": "audio/wav",
+               "audio/vnd.wave": "audio/wav", "audio/mp4": "audio/mp4"}
+
+
+def _guess_mime(name):
+    """Best-effort MIME from a file name, normalised for inline playback."""
+    mime = mimetypes.guess_type(name or "")[0] or ""
+    return _MIME_ALIAS.get(mime, mime)
 
 
 def conv_files(account_id, conv_id):
@@ -260,6 +281,9 @@ def conv_files(account_id, conv_id):
         if e.get("conv") != conv_id:
             continue
         e = dict(e)
+        if not e.get("mime"):
+            # older uploads carry an empty mime: guess from the real file name
+            e["mime"] = _guess_mime(e.get("name") or "")
         e["available"] = bool(local_file(account_id, e["file_id"]))
         e["gone"] = bool(e.get("gone"))
         # same ts format used in the index (ISO with seconds)

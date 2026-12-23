@@ -1276,10 +1276,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         if not account or not fid:
             return self._send_json({"error": "parâmetros faltando"}, 400)
         p = fm.local_file(account, fid)
-        if not p:
+        if not p or not p.is_file():
             return self._send_json({"error": "não baixado"}, 404)
         e = fm.load_manifest(account).get(fid, {})
-        ctype = e.get("mime") or mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        ctype = e.get("mime") or fm._guess_mime(e.get("name") or p.name) or "application/octet-stream"
+        if ctype == "audio/x-wav":
+            ctype = "audio/wav"
         data = p.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)

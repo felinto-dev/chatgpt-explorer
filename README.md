@@ -289,9 +289,22 @@ ponteiros em arquivos locais:
   com `file-`/`file_`. Sem esse recorte, o download recebia `conv#file_abc` e voltava `422`.
 
 Na interface: miniatura dentro da mensagem certa (casada por `ts`), clique para
-ampliar, botão de baixar quando o arquivo ainda não está local. A imagem é servida
-via `/file?id=…&account=…`, que exige sessão — o `<img>` recebe `blob:` porque o
-JS busca com o header `X-Auth-Token` e cria o object URL. Token nunca vai na URL.
+ampliar, botão de baixar quando o arquivo ainda não está local. Imagem, áudio e vídeo
+são servidos via `/file?id=…&account=…`, que exige sessão — o elemento recebe `blob:`
+porque o JS busca com o header `X-Auth-Token` e cria o object URL. Token nunca vai na URL.
+
+- **Áudio e vídeo tocam na própria interface:** `.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac` etc.
+  viram um player `<audio controls>`; `.mp4`/`.webm` viram `<video controls>`, cada um com
+  o nome do arquivo e um `↧` para baixar. O mime do manifesto às vezes vem vazio em uploads
+  antigos, então `conv_files` e `_serve_file` completam por extensão (`files._guess_mime`,
+  que normaliza `audio/x-wav` → `audio/wav`).
+- **Download autenticado:** um `<a download href="/file?...">` comum não carrega o header
+  `X-Auth-Token` e o servidor respondia 401 — o Chrome mostrava "File wasn't available on
+  site". O clique agora usa `fetch` (blob) + `URL.createObjectURL` + `<a download>`
+  temporário (`salvarArquivo` no `index.html`).
+- **`local_file` com manifesto antigo:** entradas com `local: true` mas sem `"file"` no
+  manifesto apontavam para o diretório da conta (que existe!) e `/file` quebrava com
+  `IsADirectoryError`. Agora ele cai para `<file_id>.*` dentro de `files/<conta>/`.
 
 ## Indicador de progresso
 
